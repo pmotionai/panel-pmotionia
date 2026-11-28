@@ -229,4 +229,4 @@ async function handle(req, res, P, send, readBody){
     send(res, 404, { error:"no" });
   });
 }
-module.exports = { handle, leads, deQuien, esInmo, esGest, agenda, correo, redes, metricool, tareasTodoist, todoist, nota, resultado, leeGuion, conexiones };
+module.exports = { handle, leads, deQuien, esInmo, esGest, agenda, correo, redes, metricool, tareasTodoist, todoist, nota, resultado, leeGuion, conexiones, email };

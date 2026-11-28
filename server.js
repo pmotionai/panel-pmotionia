@@ -59,10 +59,11 @@ http.createServer((req, res) => {
     if (Q !== "Pau") {
       if (P === "/api/state") return send(res, 200, { gen:DB.gen, actividad:[], ordenes:[], leads:[], tareas:[] });
       if (/^\/api\/crm\/(correo|agenda|tareas|metricool)$/.test(P)) return send(res, 200, { conectado:false, eventos:[], tareas:[], correos:[], posts:[] });
-      if (!(P.startsWith("/api/crm/") || P.startsWith("/api/cerebro/")) || /^\/api\/crm\/todoist/.test(P)) return send(res, 403, { error:"Solo Pau" });
+      if (!(P.startsWith("/api/crm/") || P.startsWith("/api/cerebro/") || P.startsWith("/api/axia/")) || /^\/api\/crm\/todoist/.test(P)) return send(res, 403, { error:"Solo Pau" });
     }
     if (P === "/api/state") return send(res, 200, state());
     if (P.startsWith("/api/crm/")) return require("./crm").handle(req, res, P, send, readBody);
+    if (P.startsWith("/api/axia/")) return require("./axia").handle(req, res, P, send, readBody);
     if (P.startsWith("/api/cerebro/")) { let c; try { c = require("./cerebro"); } catch (e) { return send(res, 503, { error:"El cerebro no está activado en este servidor" }); } return c.handle(req, res, P, send, readBody, { avisarPau }); }
     if (!POST) return send(res, 405, { error:"method" });
     return readBody(req, b => {
@@ -104,7 +105,7 @@ http.createServer((req, res) => {
     if (s) s.msg = null;
     send(res, 200, m);
   });
-  const file = path.join(PUB, P === "/agenda" ? "agenda.html" : (P === "/" || P === "/raffi" || P === "/rayan") ? "index.html" : path.normalize(decodeURIComponent(P)));
+  const file = path.join(PUB, P === "/agenda" ? "agenda.html" : (P === "/axia" || P === "/axia/") ? "axia.html" : (P === "/" || P === "/raffi" || P === "/rayan") ? "index.html" : path.normalize(decodeURIComponent(P)));
   if (!file.startsWith(PUB)) return send(res, 403, "no", "text/plain");
   const TYPES = { ".svg":"image/svg+xml", ".css":"text/css; charset=utf-8", ".html":"text/html; charset=utf-8", ".js":"text/javascript; charset=utf-8", ".webmanifest":"application/manifest+json", ".png":"image/png" };
   fs.readFile(file, (e, d) => e ? send(res, 404, "No encontrado", "text/plain") : send(res, 200, d, TYPES[path.extname(file)] || "application/octet-stream"));

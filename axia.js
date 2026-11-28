@@ -1,0 +1,121 @@
+// CRM Axia (/axia): pipeline, modo llamadas, fichas con historial y datos de despacho.
+// Usa la MISMA hoja de Google que el panel (los comandos /llamadas, crm.mjs y Raffi siguen igual).
+// Lo que la hoja no tiene (persona de contacto, email, valor, áreas del despacho…) va en la clave «axia-extras» de la pestaña App.
+const fs = require("fs"), path = require("path");
+const E = process.env;
+const crm = require("./crm");
+
+async function hoja(body, intento = 0){
+  if (!E.CRM_URL || !E.CRM_TOKEN) throw new Error("Falta CRM_URL / CRM_TOKEN en el servidor");
+  const r = await fetch(E.CRM_URL, { method:"POST", body:JSON.stringify({ token:E.CRM_TOKEN, ...body }), redirect:"follow" });
+  const j = await r.json();
+  // Si otra petición tiene la hoja bloqueada, espera y reintenta (hasta 2 veces)
+  if (!j.ok && /bloqueo|lock/i.test(j.error || "") && intento < 2){ await new Promise(s => setTimeout(s, 1500)); return hoja(body, intento + 1); }
+  if (!j.ok) throw new Error(j.error || "Error del CRM");
+  return j;
+}
+const hoyMadrid = () => new Intl.DateTimeFormat("sv-SE", { timeZone:"Europe/Madrid" }).format(new Date());
+const hora = () => new Intl.DateTimeFormat("es-ES", { timeZone:"Europe/Madrid", hour:"2-digit", minute:"2-digit" }).format(new Date());
+
+// Guion del nicho (despachos de abogados): variable GUION_AXIA_B64 en Render; en local, el archivo del repo
+function guion(){
+  if (E.GUION_AXIA_B64) return Buffer.from(E.GUION_AXIA_B64, "base64").toString("utf8");
+  for (const p of [path.join(__dirname, "guion-axia.md"), path.join(__dirname, "../../../data/ventas/guion-abogados.md")]){
+    try { return fs.readFileSync(p, "utf8"); } catch (e) {}
+  }
+  return "";
+}
+
+let extrasCache = null;
+async function extras(force){
+  if (extrasCache && !force) return extrasCache;
+  const r = await hoja({ action:"kv", clave:"axia-extras" });
+  try { extrasCache = r.valor ? JSON.parse(r.valor) : {}; } catch (e) { extrasCache = {}; }
+  return extrasCache;
+}
+const CAMPOS_EXTRA = ["contacto", "cargo", "email", "valor", "areas", "abogados", "programa", "entrada", "fuente", "motivo", "etiquetas"];
+async function guardarExtra(id, ex){
+  if (!ex || typeof ex !== "object") return;
+  const all = await extras(true), cur = all[id] || {};
+  for (const k of CAMPOS_EXTRA) if (ex[k] !== undefined) cur[k] = String(ex[k]).slice(0, 300);
+  all[id] = cur;
+  const r = await hoja({ action:"kv", clave:"axia-extras", valor:all });
+  if (!r.ok) throw new Error(r.error || "No se pudieron guardar los datos extra");
+  extrasCache = all;
+}
+
+// Columnas de la hoja que el CRM Axia puede tocar
+const CAMPOS_HOJA = ["Negocio", "Tipo", "Zona", "Teléfono", "Dirección", "Web actual", "Ofrecer", "Origen", "Estado", "Próxima acción", "Prioridad", "Horario", "Notas"];
+const ESTADOS = ["NUEVO", "POR LLAMAR", "VOLVER A LLAMAR", "CON FECHA", "REUNIÓN", "VISITAR", "SEGUIMIENTO", "DEMO ENVIADA", "INTERESADO", "APARCADO", "NO INTERESADO", "DESCARTADO", "CLIENTE"];
+const firma = q => (q && q !== "Pau" ? q + " · " : "") + hora() + ": ";
+function limpiaSet(set, quien){
+  const out = {};
+  for (const [k, v] of Object.entries(set || {})){
+    if (!CAMPOS_HOJA.includes(k)) continue;
+    if (k === "Estado" && !ESTADOS.includes(v)) throw new Error("Estado no válido: " + v);
+    if (k === "Notas") { const t = String(v).trim().slice(0, 600); if (t) out.Notas = "+" + firma(quien) + t; continue; }
+    out[k] = typeof v === "string" ? v.slice(0, 500) : v;
+  }
+  return out;
+}
+const esId = id => /^L-\d+$/.test(String(id || ""));
+async function suyo(id, q){
+  if (q === "Pau") return;
+  const l = (await crm.leads()).find(x => x.ID === id);
+  if (!l || !crm.deQuien([l], q).length) throw new Error("Este negocio no está en tu lista");
+}
+
+async function datos(q, fresh){
+  const [rows, ex] = await Promise.all([crm.leads(fresh), extras(fresh)]);
+  return { rows:crm.deQuien(rows, q), extras:ex, hoy:hoyMadrid(), quien:q };
+}
+async function guardar(b, q){
+  const id = String(b.id || ""); if (!esId(id)) throw new Error("Falta el ID");
+  await suyo(id, q);
+  const set = limpiaSet(b.set, q);
+  if (set.Estado === "CLIENTE"){
+    delete set.Estado;
+    if (Object.keys(set).length) await hoja({ action:"update", sheet:"leads", find:{ ID:id }, set });
+    await hoja({ action:"to_client", find:{ ID:id }, row:{} });
+  } else if (Object.keys(set).length) await hoja({ action:"update", sheet:"leads", find:{ ID:id }, set });
+  if (b.extra) await guardarExtra(id, b.extra);
+  return datos(q, true);
+}
+async function nuevo(b, q){
+  if (q !== "Pau") throw new Error("Solo Pau crea fichas");
+  const row = limpiaSet(b.row, q);
+  if (!row.Negocio) throw new Error("Falta el nombre del despacho");
+  if (row.Notas) row.Notas = row.Notas.slice(1);
+  row.Estado = row.Estado || "POR LLAMAR";
+  row.Origen = row.Origen || "CRM Axia " + hoyMadrid();
+  const r = await hoja({ action:"append", sheet:"leads", row });
+  if (b.extra) await guardarExtra(r.id, b.extra);
+  const d = await datos(q, true); d.id = r.id; return d;
+}
+async function borrar(b, q){
+  if (q !== "Pau") throw new Error("Solo Pau borra fichas");
+  const id = String(b.id || ""); if (!esId(id)) throw new Error("Falta el ID");
+  await hoja({ action:"delete", sheet:"leads", find:{ ID:id } });
+  const all = await extras(true); if (all[id]){ delete all[id]; await hoja({ action:"kv", clave:"axia-extras", valor:all }); extrasCache = all; }
+  return datos(q, true);
+}
+
+async function handle(req, res, P, send, readBody){
+  const q = req.quien;
+  const ok = p => p.then(d => send(res, 200, d)).catch(e => send(res, 502, { error:String(e.message || e) }));
+  if (req.method === "GET"){
+    if (P === "/api/axia/datos") return ok(datos(q, new URL(req.url, "http://x").searchParams.has("fresh")));
+    if (P === "/api/axia/guion") return send(res, 200, { texto:guion() });
+    if (P === "/api/axia/agenda") return ok(q === "Pau" ? crm.agenda() : Promise.resolve({ conectado:false, eventos:[] }));
+    return send(res, 404, { error:"no" });
+  }
+  return readBody(req, b => {
+    if (!b) return send(res, 400, { error:"json" });
+    if (P === "/api/axia/guardar") return ok(guardar(b, q));
+    if (P === "/api/axia/nuevo") return ok(nuevo(b, q));
+    if (P === "/api/axia/borrar") return ok(borrar(b, q));
+    if (P === "/api/axia/email") return ok(crm.email ? crm.email({ ...b, quien:q }) : Promise.reject(new Error("sin email")));
+    send(res, 404, { error:"no" });
+  });
+}
+module.exports = { handle };
