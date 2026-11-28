@@ -250,7 +250,7 @@ select.inp{appearance:none;background:var(--surface) url("data:image/svg+xml,%3C
 .login .err{color:var(--warn);font-size:13px;margin-top:10px;min-height:18px}
 
 .tabbar{display:none}
-@media (max-width:1100px){.dialer{grid-template-columns:1fr}.script{position:static;max-height:none}}
+@media (max-width:1100px){.dialer{grid-template-columns:minmax(0,1fr)}.script{position:static;max-height:none}}
 @media (max-width:900px){
   .app{grid-template-columns:1fr;grid-template-rows:1fr auto}
   .side{display:none}
@@ -260,7 +260,7 @@ select.inp{appearance:none;background:var(--surface) url("data:image/svg+xml,%3C
   .wrap{padding:18px 16px 40px}
   .head h1{font-size:22px}
   .kpis{grid-template-columns:1fr 1fr}
-  .grid2,.dialer{grid-template-columns:1fr}
+  .grid2,.dialer{grid-template-columns:minmax(0,1fr)}
   .script{position:static;max-height:none}
   .outcomes{grid-template-columns:repeat(3,1fr)}
   .facts{grid-template-columns:1fr 1fr}
@@ -279,7 +279,10 @@ select.inp{appearance:none;background:var(--surface) url("data:image/svg+xml,%3C
     <svg class="gem" viewBox="30 10 140 182" fill="none"><defs><clipPath id="gl"><polygon points="100,20 160,72 100,182 40,72"/></clipPath></defs><g clip-path="url(#gl)" stroke="#0a0a0a" stroke-width="9"><line x1="30" y1="72" x2="170" y2="72"/><line x1="100" y1="20" x2="63.9" y2="150"/><line x1="100" y1="20" x2="136.1" y2="150"/></g><polygon points="100,20 160,72 100,182 40,72" stroke="#0a0a0a" stroke-width="9" stroke-linejoin="bevel"/></svg>
     <h1>Axia CRM</h1>
     <p>Escribe tu PIN</p>
-    <input class="inp" id="pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="12">
+    <form id="pinform" autocomplete="on">
+      <input class="inp" id="pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="12" enterkeyhint="go">
+      <button class="btn pri" type="submit" style="width:100%;height:44px;justify-content:center;margin-top:10px;font-size:15px">Entrar</button>
+    </form>
     <div class="err" id="pinerr"></div>
   </div>
 </div>
@@ -313,7 +316,8 @@ select.inp{appearance:none;background:var(--surface) url("data:image/svg+xml,%3C
 const S = { rows:[], extras:{}, hoy:"", quien:"", view:"hoy", tableView:"todos", sort:{k:"next",d:1}, q:"", open:null, guion:"", agenda:[], callIdx:0, callDone:0, skip:new Set() };
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
-const pin = () => localStorage.getItem("axia-pin") || "";
+// Mismo PIN que el panel: si ya entraste allí en este móvil, no lo vuelves a escribir
+const pin = () => { try { return localStorage.getItem("axia-pin") || localStorage.getItem("pm_pin") || ""; } catch (e) { return ""; } };
 
 const ETAPAS = [
   { k:"nuevo", n:"Nuevo", c:"#c9c9c5", estados:["NUEVO","POR LLAMAR"], def:"POR LLAMAR" },
@@ -798,8 +802,14 @@ document.addEventListener("keydown", e => {
 
 /* ================= arranque ================= */
 function showLogin(err){ $("#login").hidden = false; $("#pinerr").textContent = err || ""; setTimeout(() => $("#pin").focus(), 30); }
-$("#pin").addEventListener("keydown", async e => { if (e.key !== "Enter") return; localStorage.setItem("axia-pin", $("#pin").value.trim()); $("#login").hidden = true; try { await cargar(); } catch (err) {} });
-function salir(){ localStorage.removeItem("axia-pin"); location.reload(); }
+$("#pinform").addEventListener("submit", async e => {
+  e.preventDefault();
+  const v = $("#pin").value.trim(); if (!v) return showLogin("Escribe el PIN");
+  try { localStorage.setItem("axia-pin", v); } catch (er) {}
+  $("#login").hidden = true; $("#pin").blur();
+  try { await cargar(); } catch (err) { if (err.message !== "PIN") showLogin("No se ha podido conectar: " + err.message); }
+});
+function salir(){ try { localStorage.removeItem("axia-pin"); localStorage.removeItem("pm_pin"); } catch (e) {} location.reload(); }
 S.view = VISTAS.some(v => v.k === location.hash.slice(1)) ? location.hash.slice(1) : "hoy";
 if (!pin()) showLogin(); else cargar().catch(e => { if (e.message !== "PIN") $("#main").innerHTML = `<div class="wrap"><div class="card empty" style="padding:40px">No se ha podido cargar el CRM: ${esc(e.message)}<br><br><button class="btn sec" onclick="cargar(true)">Reintentar</button></div></div>`; });
 setInterval(() => { if (!S.open && !document.hidden && S.view !== "llamadas") cargar(true).catch(() => {}); }, 5 * 60 * 1000);
