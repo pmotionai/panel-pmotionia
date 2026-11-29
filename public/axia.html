@@ -161,6 +161,19 @@ td .t{font-weight:580}
 .script .body blockquote{border-left:2px solid var(--ink);padding:6px 0 6px 12px;margin:6px 0;color:var(--ink);background:#fafaf9;border-radius:0 6px 6px 0}
 .script .body ul{padding-left:18px} .script .body li{margin:3px 0}
 .script .body p{margin:6px 0}
+.script .obj{border:1px solid var(--line);border-radius:8px;margin:6px 0;background:#fafaf9;transition:border-color .15s}
+.script .obj[open]{border-color:var(--line2);background:var(--surface)}
+.script .obj summary{padding:9px 12px;font-weight:600;color:var(--ink);cursor:pointer;list-style:none;display:flex;align-items:center;gap:10px}
+.script .obj summary::-webkit-details-marker{display:none}
+.script .obj summary::after{content:"+";margin-left:auto;color:var(--muted);font-weight:500;font-size:15px}
+.script .obj[open] summary::after{content:"–"}
+.script .obj .a{padding:0 12px 8px;color:var(--ink);line-height:1.5}
+.script .obj .why{padding:0 12px 10px;font-size:12px;color:var(--muted)}
+.script .mdt{width:100%;border-collapse:collapse;margin:6px 0}
+.script .mdt th,.script .mdt td{white-space:normal;max-width:none;padding:6px 8px;font-size:12.5px;vertical-align:top}
+.person{display:flex;align-items:center;gap:8px;margin-top:4px;font-size:14px;color:var(--ink);font-weight:560}
+.person .c{color:var(--muted);font-weight:450}
+.person.none{color:var(--muted);font-weight:450}
 .timeline-mini{margin-top:18px;border-top:1px solid var(--line);padding-top:14px}
 .timeline-mini .e{font-size:12.5px;color:var(--ink2);padding:4px 0;display:flex;gap:10px}
 .timeline-mini .e b{font-weight:560;color:var(--muted);min-width:48px}
@@ -478,15 +491,24 @@ function cola(){
       return (+a.Prioridad || 9) - (+b.Prioridad || 9) || (nextDate(a) + nextTime(a)).localeCompare(nextDate(b) + nextTime(b)); });
 }
 function md(t){ // markdown mínimo para el guion
-  const lines = esc(t).split(/\r?\n/); let h = "", ul = false;
+  const lines = esc(t).split(/\r?\n/); let h = "", ul = false, tb = [];
   const inl = s => s.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\*(.+?)\*/g, "<i>$1</i>").replace(/`(.+?)`/g, "<code>$1</code>");
+  const celdas = ln => ln.trim().replace(/^\||\|$/g, "").split("|").map(c => c.trim());
+  const cierraTabla = () => { // tablas: las de objeciones como tarjetas que se abren; el resto, tabla simple
+    if (!tb.length) return; const [cab, ...filas] = tb.filter(r => !/^\|?\s*:?-{2,}/.test(r)).map(celdas); tb = [];
+    if (/objeci/i.test(cab[0] || "")) h += filas.map(f => `<details class="obj"><summary>${inl(f[0] || "")}</summary><div class="a">${inl(f[2] || f[1] || "")}</div>${f[2] ? `<div class="why">${inl(f[1])}</div>` : ""}</details>`).join("");
+    else h += `<table class="mdt"><tr>${cab.map(c => `<th>${inl(c)}</th>`).join("")}</tr>${filas.map(f => `<tr>${f.map(c => `<td>${inl(c)}</td>`).join("")}</tr>`).join("")}</table>`;
+  };
   for (const ln of lines){
+    if (/^\s*\|/.test(ln)){ if (ul){ h += "</ul>"; ul = false; } tb.push(ln); continue; }
+    cierraTabla();
     if (/^\s*[-*] /.test(ln)){ if (!ul){ h += "<ul>"; ul = true; } h += "<li>" + inl(ln.replace(/^\s*[-*] /, "")) + "</li>"; continue; }
     if (ul){ h += "</ul>"; ul = false; }
     if (/^#{1,3} /.test(ln)) h += "<h2>" + inl(ln.replace(/^#+ /, "")) + "</h2>";
     else if (/^&gt; ?/.test(ln)) h += "<blockquote>" + inl(ln.replace(/^&gt; ?/, "")) + "</blockquote>";
     else if (ln.trim()) h += "<p>" + inl(ln) + "</p>";
   }
+  cierraTabla();
   return h + (ul ? "</ul>" : "");
 }
 function personaliza(t, l){ const e = ex(l); return t.replace(/\[nombre del abogado\/a\]|\[nombre\]/gi, e.contacto || "[nombre]").replace(/\[despacho\]/gi, l.Negocio || "[despacho]"); }
@@ -674,6 +696,7 @@ function renderDrawer(){
       <div class="top"><span class="id">${esc(l.ID)}${actualizado(l) ? " · actualizado " + fmtDia(actualizado(l)).toLowerCase() : ""}</span>
         <button class="btn ghost sm" onclick="closeDrawer()" aria-label="Cerrar">${svg('<path d="M18 6 6 18M6 6l12 12"/>')}</button></div>
       <h2 contenteditable="true" spellcheck="false" id="dname" oninput="dirty=true;$('#sv').disabled=false">${esc(l.Negocio)}</h2>
+      ${e.contacto ? `<div class="person">${svg('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-7 8-7s8 3 8 7"/>', 15)}${esc(e.contacto)}${e.cargo ? `<span class="c">· ${esc(e.cargo)}</span>` : ""}</div>` : `<div class="person none">${svg('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-7 8-7s8 3 8 7"/>', 15)}Sin nombre: pregunta «¿con quién hablo?» y apúntalo en Contacto</div>`}
       <div class="meta">
         <select class="inp" style="width:auto;height:30px;font-size:13px;font-weight:560" onchange="moverEtapa('${l.ID}',this.value);this.value='${et.k}'">${[...ETAPAS, PERDIDO].map(x => `<option value="${x.k}" ${x.k === et.k ? "selected" : ""}>${x.n}</option>`).join("")}</select>
         <span class="chip">${esc(l.Estado || "")}</span>${valor(l) ? `<span class="chip dark num">${eur(valor(l))}</span>` : ""}${estancado(l) ? `<span class="chip warn">${diasDesde(actualizado(l))} días sin moverse</span>` : ""}
