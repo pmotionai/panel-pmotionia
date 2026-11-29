@@ -511,7 +511,9 @@ function md(t){ // markdown mínimo para el guion
   cierraTabla();
   return h + (ul ? "</ul>" : "");
 }
-function personaliza(t, l){ const e = ex(l); return t.replace(/\[nombre del abogado\/a\]|\[nombre\]/gi, e.contacto || "[nombre]").replace(/\[despacho\]/gi, l.Negocio || "[despacho]"); }
+// [nombre completo] = nombre y apellidos (para la secretaria); [nombre] = solo el nombre de pila (para el saludo)
+function pila(n){ const p = String(n || "").trim().split(/\s+/); return /^(m[ªa]\.?|mª)$/i.test(p[0] || "") && p[1] ? p[0] + " " + p[1] : p[0] || ""; }
+function personaliza(t, l){ const e = ex(l); return t.replace(/\[nombre completo\]|\[nombre del abogado\/a\]/gi, e.contacto || "[nombre]").replace(/\[nombre\]/gi, pila(e.contacto) || "[nombre]").replace(/\[despacho\]/gi, l.Negocio || "[despacho]"); }
 let OC = null;
 function vLlamadas(){
   const q = cola(), l = q[0];
