@@ -1,4 +1,4 @@
-// CRM Axia (/axia): pipeline, modo llamadas, fichas con historial y datos de despacho.
+// CRM Axia (/axia): pipeline, emails en frío (secuencia de 4), fichas con historial y datos de despacho.
 // Usa la MISMA hoja de Google que el panel (los comandos /llamadas, crm.mjs y Raffi siguen igual).
 // Lo que la hoja no tiene (persona de contacto, email, valor, áreas del despacho…) va en la clave «axia-extras» de la pestaña App.
 const fs = require("fs"), path = require("path");
@@ -33,7 +33,7 @@ async function extras(force){
   try { extrasCache = r.valor ? JSON.parse(r.valor) : {}; } catch (e) { extrasCache = {}; }
   return extrasCache;
 }
-const CAMPOS_EXTRA = ["contacto", "cargo", "email", "valor", "areas", "abogados", "programa", "entrada", "fuente", "motivo", "etiquetas"];
+const CAMPOS_EXTRA = ["contacto", "cargo", "email", "valor", "areas", "abogados", "programa", "entrada", "fuente", "motivo", "etiquetas", "loom", "visto"];
 async function guardarExtra(id, ex){
   if (!ex || typeof ex !== "object") return;
   const all = await extras(true), cur = all[id] || {};
@@ -67,7 +67,8 @@ async function suyo(id, q){
 
 async function datos(q, fresh){
   const [rows, ex] = await Promise.all([crm.leads(fresh), extras(fresh)]);
-  return { rows:crm.deQuien(rows, q), extras:ex, hoy:hoyMadrid(), quien:q };
+  // gmail: la cuenta de Google de Axia (variable AXIA_GMAIL en Render), para abrir los enlaces de Gmail en esa cuenta; solo para Pau
+  return { rows:crm.deQuien(rows, q), extras:ex, hoy:hoyMadrid(), quien:q, gmail:q === "Pau" ? (E.AXIA_GMAIL || "") : "" };
 }
 async function guardar(b, q){
   const id = String(b.id || ""); if (!esId(id)) throw new Error("Falta el ID");
