@@ -100,12 +100,32 @@ async function borrar(b, q){
   return datos(q, true);
 }
 
+// Reels para subir a mano (13/12): Claude deja cada reel en Google Drive (carpeta con vídeo, portada y descripción)
+// y apunta la ficha en la clave kv «axia-reels» (data/crm/reels-crm.mjs). Aquí Pau los ve y marca en qué red los ha subido.
+const REDES = ["ig", "tt", "fb", "li"];
+async function reels(){
+  const r = await hoja({ action:"kv", clave:"axia-reels" });
+  try { const v = r.valor ? JSON.parse(r.valor) : []; return Array.isArray(v) ? v : []; } catch (e) { return []; }
+}
+async function marcarReel(b, q){
+  if (q !== "Pau") throw new Error("Solo Pau");
+  const lista = await reels(), r = lista.find(x => String(x.n) === String(b.n));
+  if (!r) throw new Error("No encuentro ese reel");
+  if (!REDES.includes(b.red)) throw new Error("Red no válida");
+  r.subido = r.subido || {};
+  if (b.valor) r.subido[b.red] = hoyMadrid(); else delete r.subido[b.red];
+  const w = await hoja({ action:"kv", clave:"axia-reels", valor:lista });
+  if (!w.ok) throw new Error(w.error || "No se ha guardado");
+  return { reels:lista };
+}
+
 async function handle(req, res, P, send, readBody){
   const q = req.quien;
   const ok = p => p.then(d => send(res, 200, d)).catch(e => send(res, 502, { error:String(e.message || e) }));
   if (req.method === "GET"){
     if (P === "/api/axia/datos") return ok(datos(q, new URL(req.url, "http://x").searchParams.has("fresh")));
     if (P === "/api/axia/guion") return send(res, 200, { texto:guion() });
+    if (P === "/api/axia/reels") return ok(q === "Pau" ? reels().then(r => ({ reels:r })) : Promise.resolve({ reels:[] }));
     if (P === "/api/axia/agenda") return ok(q === "Pau" ? crm.agenda() : Promise.resolve({ conectado:false, eventos:[] }));
     return send(res, 404, { error:"no" });
   }
@@ -114,6 +134,7 @@ async function handle(req, res, P, send, readBody){
     if (P === "/api/axia/guardar") return ok(guardar(b, q));
     if (P === "/api/axia/nuevo") return ok(nuevo(b, q));
     if (P === "/api/axia/borrar") return ok(borrar(b, q));
+    if (P === "/api/axia/reel-marcar") return ok(marcarReel(b, q));
     if (P === "/api/axia/email") return ok(crm.email ? crm.email({ ...b, quien:q }) : Promise.reject(new Error("sin email")));
     send(res, 404, { error:"no" });
   });

@@ -85,6 +85,36 @@ main{overflow:auto;position:relative}
 .row .t{font-weight:560;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .row .s{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .row .mid{flex:1;min-width:0}
+/* Reels */
+.reels{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
+.reel{display:flex;flex-direction:column;overflow:hidden}
+.reel.hecho{opacity:.62}
+.rthumb{position:relative;display:block;aspect-ratio:9/16;max-height:420px;background:linear-gradient(160deg,#efece6,#d9d5cc);overflow:hidden}
+.rthumb img{width:100%;height:100%;object-fit:cover;display:block}
+.rph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:14px;font-weight:750;font-size:19px;line-height:1.15;color:#b3261e;letter-spacing:-.2px}
+.rthumb img{position:relative;z-index:1}
+@media (max-width:700px){
+  .reels{grid-template-columns:1fr;gap:12px}
+  .reel{flex-direction:row}
+  .rthumb{width:104px;flex-shrink:0;aspect-ratio:auto;max-height:none}
+  .rph{font-size:12.5px;padding:8px}
+  .rnum{top:6px;left:6px}
+  .rbody{padding:12px;min-width:0}
+}
+.rnum{z-index:2;position:absolute;top:10px;left:10px;background:rgba(10,10,10,.78);color:#fff;font-weight:650;font-size:12.5px;border-radius:99px;padding:3px 9px}
+.rbody{padding:14px 14px 12px;display:flex;flex-direction:column;gap:9px}
+.rbody .t{font-weight:640;font-size:15px}
+.rbody .s{font-size:12.5px}
+.redes{display:flex;gap:6px;flex-wrap:wrap}
+.red{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:560;border:1px solid var(--line2);border-radius:99px;padding:4px 10px;cursor:pointer;user-select:none}
+.red input{accent-color:var(--ok);margin:0}
+.red.on{background:var(--ok-bg);border-color:#bcd9c7;color:var(--ok)}
+.racts{display:flex;gap:6px;flex-wrap:wrap}
+.racts .btn{text-decoration:none;color:inherit;height:32px;padding:0 11px;font-size:12.5px}
+.lnk{align-self:flex-start;font-size:12.5px;color:var(--muted);text-decoration:underline;background:none;border:0;padding:0;cursor:pointer}
+.rdesc{display:none;white-space:pre-wrap;font:12.5px/1.5 inherit;font-family:inherit;background:var(--bg);border-radius:var(--r-sm);padding:10px;margin:0;max-height:260px;overflow:auto}
+.rdesc.on{display:block}
+.rsec{margin:30px 0 12px;font-size:15px}
 .chip{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:560;border-radius:99px;padding:2px 8px;background:var(--hover);color:var(--ink2);white-space:nowrap}
 .chip.warn{background:var(--warn-bg);color:var(--warn)}
 .chip.ok{background:var(--ok-bg);color:var(--ok)}
@@ -427,6 +457,7 @@ const VISTAS = [
   { k:"pipeline", n:"Pipeline", i:'<rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="11" rx="1.5"/><rect x="17" y="4" width="4" height="7" rx="1.5"/>' },
   { k:"despachos", n:"Despachos", i:'<path d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6"/>' },
   { k:"informes", n:"Informes", i:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>' },
+  { k:"reels", n:"Reels", i:'<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M3 8h18M8 3l3 5M14 3l3 5"/><path d="M10 12v5l4-2.5z"/>' },
 ];
 function nav(){
   const n = cola().length;
@@ -439,7 +470,8 @@ window.addEventListener("hashchange", () => { const v = location.hash.slice(1); 
 function render(){
   nav();
   const m = $("#main");
-  m.innerHTML = ({ hoy:vHoy, llamadas:vLlamadas, pipeline:vPipeline, despachos:vDespachos, informes:vInformes }[S.view] || vHoy)();
+  m.innerHTML = ({ hoy:vHoy, llamadas:vLlamadas, pipeline:vPipeline, despachos:vDespachos, informes:vInformes, reels:vReels }[S.view] || vHoy)();
+  if (S.view === "reels" && !S.reels) cargarReels();
   if (S.view === "pipeline") dnd();
   if (S.view === "llamadas") bindCall();
 }
@@ -680,6 +712,61 @@ function vInformes(){
       <div class="card"><h3>Por qué se pierden</h3>${motA.length ? motA.map(([m, c]) => `<div class="row" style="cursor:default"><div class="mid"><div class="t" style="font-weight:520">${esc(m)}</div><div class="bar"><i style="width:${c / mmx * 100}%"></i></div></div><span class="num">${c}</span></div>`).join("") : '<div class="empty">Aún no hay perdidos con motivo</div>'}</div>
       <div class="card"><h3>Etapas ahora</h3>${[...ETAPAS, PERDIDO].map(e => `<div class="row" style="cursor:default"><span class="stage" style="--c:${e.c}"><i></i></span><div class="mid">${e.n}</div><span class="num">${n(e.k)}</span></div>`).join("")}</div>
     </div></div></div>`;
+}
+
+/* ================= REELS ================= */
+// Cada reel listo vive en una carpeta de Google Drive (vídeo + portada + descripción). Pau lo sube a mano desde el móvil
+// y aquí marca en qué red lo ha subido. Los datos los deja Claude en la clave «axia-reels» (data/crm/reels-crm.mjs).
+const REDES = [ { k:"ig", n:"Instagram" }, { k:"tt", n:"TikTok" }, { k:"fb", n:"Facebook" } ];
+const DRIVE = { carpeta:id => "https://drive.google.com/drive/folders/" + id, archivo:id => "https://drive.google.com/file/d/" + id + "/view",
+  mini:id => "https://drive.google.com/thumbnail?id=" + id + "&sz=w600" };
+async function cargarReels(){
+  try { const d = await api("reels"); S.reels = d.reels || []; } catch (e) { S.reels = []; if (e.message !== "PIN") toast("No he podido cargar los reels: " + e.message); }
+  if (S.view === "reels") render();
+}
+const reelHecho = r => REDES.every(x => (r.subido || {})[x.k]);
+async function marcarReel(n, red, valor){
+  const r = (S.reels || []).find(x => String(x.n) === String(n)); if (!r) return;
+  r.subido = r.subido || {}; if (valor) r.subido[red] = S.hoy; else delete r.subido[red]; render();
+  try { const d = await api("reel-marcar", { n, red, valor }); S.reels = d.reels; render(); toast(valor ? "Marcado como subido" : "Desmarcado"); }
+  catch (e){ if (e.message !== "PIN") toast("No se ha guardado: " + e.message); cargarReels(); }
+}
+async function copiarDesc(n){
+  const r = (S.reels || []).find(x => String(x.n) === String(n)); if (!r) return;
+  try { await navigator.clipboard.writeText(r.descripcion || ""); toast("Descripción copiada"); }
+  catch (e){ const t = document.createElement("textarea"); t.value = r.descripcion || ""; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove(); toast("Descripción copiada"); }
+}
+function verDesc(n){ const el = $("#desc-" + n); if (el) el.classList.toggle("on"); }
+function tarjetaReel(r){
+  const sub = r.subido || {}, hecho = reelHecho(r);
+  const boton = (href, txt, ic) => href ? `<a class="btn sec" href="${href}" target="_blank" rel="noopener">${svg(ic, 15)}${txt}</a>` : "";
+  return `<div class="card reel ${hecho ? "hecho" : ""}">
+    <a class="rthumb" href="${r.portada ? DRIVE.archivo(r.portada) : r.carpeta ? DRIVE.carpeta(r.carpeta) : "#"}" target="_blank" rel="noopener">
+      <span class="rph">${esc(r.titulo || "Reel " + r.n)}</span>
+      ${r.portada ? `<img src="${DRIVE.mini(r.portada)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}
+      <span class="rnum num">${esc(String(r.n))}</span></a>
+    <div class="rbody">
+      <div class="t">${esc(r.titulo || "Reel " + r.n)}</div>
+      <div class="s muted">${esc(r.cta || "")}${r.listo ? ` · listo el ${esc(r.listo)}` : ""}</div>
+      <div class="redes">${REDES.map(x => `<label class="red ${sub[x.k] ? "on" : ""}"><input type="checkbox" ${sub[x.k] ? "checked" : ""} onchange="marcarReel('${esc(String(r.n))}','${x.k}',this.checked)">${x.n}</label>`).join("")}</div>
+      <div class="racts">
+        ${boton(r.carpeta && DRIVE.carpeta(r.carpeta), "Carpeta", '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>')}
+        ${boton(r.video && DRIVE.archivo(r.video), "Vídeo", '<path d="M8 5v14l11-7z"/>')}
+        ${boton(r.portada && DRIVE.archivo(r.portada), "Portada", '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="m4 16 5-5 4 4 3-3 4 4"/>')}
+        <button class="btn pri" onclick="copiarDesc('${esc(String(r.n))}')">${svg('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>', 15)}Copiar descripción</button>
+      </div>
+      <button class="lnk" onclick="verDesc('${esc(String(r.n))}')">Ver descripción</button>
+      <pre class="rdesc" id="desc-${esc(String(r.n))}">${esc(r.descripcion || "")}</pre>
+    </div></div>`;
+}
+function vReels(){
+  if (!S.reels) return `<div class="wrap"><div class="head"><div><h1>Reels</h1><p>Cargando…</p></div></div></div>`;
+  const pend = S.reels.filter(r => !reelHecho(r)).sort((a, b) => +a.n - +b.n), hechos = S.reels.filter(reelHecho).sort((a, b) => +b.n - +a.n);
+  return `<div class="wrap" style="max-width:1300px"><div class="head"><div><h1>Reels</h1><p>${pend.length} por subir · súbelos tú desde el móvil y márcalos aquí</p></div>
+    <div class="acts"><button class="btn sec" onclick="S.reels=null;render()">Actualizar</button></div></div>
+    ${pend.length ? `<div class="reels">${pend.map(tarjetaReel).join("")}</div>` : '<div class="card empty">No hay reels por subir</div>'}
+    ${hechos.length ? `<h3 class="rsec">Subidos</h3><div class="reels">${hechos.map(tarjetaReel).join("")}</div>` : ""}
+    <p class="muted" style="font-size:12.5px;margin-top:22px">Para guardar el vídeo en el móvil: «Vídeo» → en Drive, ⋮ → «Enviar una copia» → «Guardar vídeo». Así Instagram lo recibe como subido a mano.</p></div>`;
 }
 
 /* ================= FICHA ================= */
