@@ -748,28 +748,35 @@ function vInformes(){
 /* ================= REELS ================= */
 // Cada reel listo vive en una carpeta de Google Drive (vídeo + portada + descripción). Pau lo sube a mano desde el móvil
 // y aquí marca en qué red lo ha subido. Los datos los deja Claude en la clave «axia-reels» (data/crm/reels-crm.mjs).
-const REDES = [ { k:"ig", n:"Instagram" }, { k:"tt", n:"TikTok" }, { k:"fb", n:"Facebook" } ];
+const REDES = [ { k:"ig", n:"Instagram" }, { k:"tt", n:"TikTok" }, { k:"fb", n:"Facebook" }, { k:"li", n:"LinkedIn" } ];
 const DRIVE = { carpeta:id => "https://drive.google.com/drive/folders/" + id, archivo:id => "https://drive.google.com/file/d/" + id + "/view",
   mini:id => "https://drive.google.com/thumbnail?id=" + id + "&sz=w600" };
 async function cargarReels(){
   try { const d = await api("reels"); S.reels = d.reels || []; } catch (e) { S.reels = []; if (e.message !== "PIN") toast("No he podido cargar los reels: " + e.message); }
+  S.reelsSub = new Set(S.reels.filter(reelHecho).map(r => String(r.n)));  // los ya subidos al cargar: marcar casillas no mueve tarjetas
   if (S.view === "reels") render();
 }
 const reelHecho = r => REDES.every(x => (r.subido || {})[x.k]);
-async function marcarReel(n, red, valor){
+let colaReels = Promise.resolve();
+function marcarReel(n, red, valor){
   const r = (S.reels || []).find(x => String(x.n) === String(n)); if (!r) return;
-  r.subido = r.subido || {}; if (valor) r.subido[red] = S.hoy; else delete r.subido[red]; render();
-  try { const d = await api("reel-marcar", { n, red, valor }); S.reels = d.reels; render(); toast(valor ? "Marcado como subido" : "Desmarcado"); }
-  catch (e){ if (e.message !== "PIN") toast("No se ha guardado: " + e.message); cargarReels(); }
+  r.subido = r.subido || {}; if (valor) r.subido[red] = S.hoy; else delete r.subido[red];
+  const inp = document.querySelector('input[data-reel="' + n + '"][data-red="' + red + '"]');
+  if (inp && inp.parentElement) inp.parentElement.classList.toggle("on", !!valor);
+  // Las peticiones van una detrás de otra para que no se pisen; la tarjeta ni se mueve ni se repinta
+  colaReels = colaReels.then(async () => {
+    try { await api("reel-marcar", { n, red, valor }); }
+    catch (e){ if (e.message !== "PIN") toast("No se ha guardado: " + e.message); S.reels = null; cargarReels(); }
+  });
 }
-async function copiarDesc(n){
+async function copiarDesc(n, li){
   const r = (S.reels || []).find(x => String(x.n) === String(n)); if (!r) return;
-  try { await navigator.clipboard.writeText(r.descripcion || ""); toast("Descripción copiada"); }
-  catch (e){ const t = document.createElement("textarea"); t.value = r.descripcion || ""; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove(); toast("Descripción copiada"); }
+  try { await navigator.clipboard.writeText((li ? r.descripcion_li : r.descripcion) || ""); toast("Descripción copiada"); }
+  catch (e){ const t = document.createElement("textarea"); t.value = (li ? r.descripcion_li : r.descripcion) || ""; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove(); toast("Descripción copiada"); }
 }
 function verDesc(n){ const el = $("#desc-" + n); if (el) el.classList.toggle("on"); }
 function tarjetaReel(r){
-  const sub = r.subido || {}, hecho = reelHecho(r);
+  const sub = r.subido || {}, hecho = (S.reelsSub || new Set()).has(String(r.n));
   const boton = (href, txt, ic) => href ? `<a class="btn sec" href="${href}" target="_blank" rel="noopener">${svg(ic, 15)}${txt}</a>` : "";
   return `<div class="card reel ${hecho ? "hecho" : ""}">
     <a class="rthumb" href="${r.portada ? DRIVE.archivo(r.portada) : r.carpeta ? DRIVE.carpeta(r.carpeta) : "#"}" target="_blank" rel="noopener">
@@ -779,12 +786,14 @@ function tarjetaReel(r){
     <div class="rbody">
       <div class="t">${esc(r.titulo || "Reel " + r.n)}</div>
       <div class="s muted">${esc(r.cta || "")}${r.listo ? ` · listo el ${esc(r.listo)}` : ""}</div>
-      <div class="redes">${REDES.map(x => `<label class="red ${sub[x.k] ? "on" : ""}"><input type="checkbox" ${sub[x.k] ? "checked" : ""} onchange="marcarReel('${esc(String(r.n))}','${x.k}',this.checked)">${x.n}</label>`).join("")}</div>
+      <div class="redes">${REDES.map(x => `<label class="red ${sub[x.k] ? "on" : ""}"><input type="checkbox" data-reel="${esc(String(r.n))}" data-red="${x.k}" ${sub[x.k] ? "checked" : ""} onchange="marcarReel('${esc(String(r.n))}','${x.k}',this.checked)">${x.n}</label>`).join("")}</div>
       <div class="racts">
         ${boton(r.carpeta && DRIVE.carpeta(r.carpeta), "Carpeta", '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>')}
         ${boton(r.video && DRIVE.archivo(r.video), "Vídeo", '<path d="M8 5v14l11-7z"/>')}
+        ${boton(r.video_li && DRIVE.archivo(r.video_li), "Vídeo LinkedIn", '<path d="M8 5v14l11-7z"/>')}
         ${boton(r.portada && DRIVE.archivo(r.portada), "Portada", '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="m4 16 5-5 4 4 3-3 4 4"/>')}
         <button class="btn pri" onclick="copiarDesc('${esc(String(r.n))}')">${svg('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>', 15)}Copiar descripción</button>
+        ${r.descripcion_li ? `<button class="btn sec" onclick="copiarDesc('${esc(String(r.n))}',true)">Copiar descripción LinkedIn</button>` : ""}
       </div>
       <button class="lnk" onclick="verDesc('${esc(String(r.n))}')">Ver descripción</button>
       <pre class="rdesc" id="desc-${esc(String(r.n))}">${esc(r.descripcion || "")}</pre>
@@ -792,7 +801,8 @@ function tarjetaReel(r){
 }
 function vReels(){
   if (!S.reels) return `<div class="wrap"><div class="head"><div><h1>Reels</h1><p>Cargando…</p></div></div></div>`;
-  const pend = S.reels.filter(r => !reelHecho(r)).sort((a, b) => +a.n - +b.n), hechos = S.reels.filter(reelHecho).sort((a, b) => +b.n - +a.n);
+  const ya = S.reelsSub || new Set();
+  const pend = S.reels.filter(r => !ya.has(String(r.n))).sort((a, b) => +a.n - +b.n), hechos = S.reels.filter(r => ya.has(String(r.n))).sort((a, b) => +b.n - +a.n);
   return `<div class="wrap" style="max-width:1300px"><div class="head"><div><h1>Reels</h1><p>${pend.length} por subir · súbelos tú desde el móvil y márcalos aquí</p></div>
     <div class="acts"><button class="btn sec" onclick="S.reels=null;render()">Actualizar</button></div></div>
     ${pend.length ? `<div class="reels">${pend.map(tarjetaReel).join("")}</div>` : '<div class="card empty">No hay reels por subir</div>'}
