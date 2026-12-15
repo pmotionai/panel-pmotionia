@@ -470,6 +470,7 @@ function toast(t){ const el = $("#toast"); el.textContent = t; el.classList.add(
 const VISTAS = [
   { k:"hoy", n:"Hoy", i:'<path d="M3 12h3l3-8 4 16 3-8h5"/>' },
   { k:"emails", n:"Emails", i:ICON.email },
+  { k:"enviados", n:"Enviados", i:'<path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/>' },
   { k:"pipeline", n:"Pipeline", i:'<rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="11" rx="1.5"/><rect x="17" y="4" width="4" height="7" rx="1.5"/>' },
   { k:"despachos", n:"Despachos", i:'<path d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6"/>' },
   { k:"informes", n:"Informes", i:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>' },
@@ -486,7 +487,7 @@ window.addEventListener("hashchange", () => { const v = location.hash.slice(1) =
 function render(){
   nav();
   const m = $("#main");
-  m.innerHTML = ({ hoy:vHoy, emails:vEmails, pipeline:vPipeline, despachos:vDespachos, informes:vInformes, reels:vReels }[S.view] || vHoy)();
+  m.innerHTML = ({ hoy:vHoy, emails:vEmails, enviados:vEnviados, pipeline:vPipeline, despachos:vDespachos, informes:vInformes, reels:vReels }[S.view] || vHoy)();
   if (S.view === "reels" && !S.reels) cargarReels();
   if (S.view === "pipeline") dnd();
 }
@@ -550,7 +551,17 @@ function emailsDe(d){ let n = 0; S.rows.forEach(l => historial(l).forEach(e => {
 function emailsEntre(a, b){ let n = 0; S.rows.forEach(l => historial(l).forEach(e => { if (e.d >= a && e.d <= b && /email \d enviado/i.test(e.t)) n++; })); return n; }
 const gmailBuscar = l => gm("", "#search/" + encodeURIComponent(emailDe(l)));
 const gmailNuevo = l => gm("view=cm&fs=1&to=" + encodeURIComponent(emailDe(l)));
-// Siguiente día laborable a N días de hoy, a las 9:30
+// Norma 15/12/2026: solo martes-jueves a las 9:30, sin enviar del 24/12 al 1/01 ni el 6/01; email N a los días 0-3-8-16 del primero y mínimo 3 días después del anterior
+function envioValido(d){ const wd = d.getDay(), md = d.toISOString().slice(5, 10); return wd >= 2 && wd <= 4 && !(md >= "12-24" && md <= "12-31") && md !== "01-01" && md !== "01-06"; }
+function proximoEnvio(l, n){
+  const e1 = historial(l).filter(e => /email 1 enviado/i.test(e.t) && e.d).map(e => e.d).sort()[0] || S.hoy;
+  const a = new Date(e1 + "T12:00"); a.setDate(a.getDate() + SECUENCIA[n - 1].dia);
+  const b = new Date(S.hoy + "T12:00"); b.setDate(b.getDate() + 3);
+  const d = a > b ? a : b;
+  for (let i = 0; i < 60 && !envioValido(d); i++) d.setDate(d.getDate() + 1);
+  return d.toISOString().slice(0, 10) + " 09:30";
+}
+// (antiguo) Siguiente día laborable a N días de hoy, a las 9:30
 function enDias(n){ const d = new Date(S.hoy + "T12:00"); d.setDate(d.getDate() + n); if (d.getDay() === 6) d.setDate(d.getDate() + 2); if (d.getDay() === 0) d.setDate(d.getDate() + 1); return d.toISOString().slice(0, 10) + " 09:30"; }
 // Lo que le toca a cada despacho
 function toca(l){
@@ -600,24 +611,36 @@ function vEmails(){
     </div>
     <div class="col">
       <div class="card"><h3>La secuencia</h3>${SECUENCIA.map(s => `<div class="row" style="cursor:default"><span class="num muted" style="min-width:52px">Día ${s.dia}</span><div class="mid"><div class="t" style="font-weight:560">${esc(s.que)}</div></div></div>`).join("")}
-        <div class="tip">Se envían de lunes a viernes desde las 9:30, uno cada 10 minutos. Si alguien responde, sale de la secuencia.</div></div>
+        <div class="tip">Máximo 4 emails por despacho. Se envían solo de martes a jueves desde las 9:30, uno cada 10 minutos (nada del 24/12 al 1/01). Si alguien responde, sale de la secuencia. Tras el 4.º sin respuesta queda aparcado y se reintenta una vez a los 60 días.</div></div>
       <div class="card"><h3>Qué contamos</h3><div class="tip" style="margin-top:0"><b>Vio el vídeo:</b> Loom avisa por correo la primera vez que lo ven (si solo hay una vista justo al enviar, puede ser el antivirus).<br><b>Ha respondido:</b> lo que de verdad cuenta.<br>Las aperturas no se miden: el iPhone las infla.</div></div>
       <div class="card"><h3>Por investigar <span class="muted">${inv.length}</span></h3><div class="tip" style="margin-top:0">Despachos sin email todavía. Claude los investiga (web, reseñas, redes) y saca el email al preparar cada tanda.</div>
         ${inv.slice(0, 6).map(l => `<div class="row" onclick="openDrawer('${l.ID}')"><div class="mid"><div class="t">${esc(l.Negocio)}</div><div class="s">${esc(ex(l).contacto || l.Zona || "")}</div></div></div>`).join("")}${inv.length > 6 ? `<div class="faint" style="font-size:12px;padding:6px 10px">y ${inv.length - 6} más</div>` : ""}</div>
     </div></div></div>`;
 }
+// Emails enviados por día (sale del historial de cada ficha: «email · email N enviado»)
+function vEnviados(){
+  const vistos = new Set(), por = {};
+  S.rows.forEach(l => historial(l).forEach(e => { const m = e.t.match(/email (\d) enviado/i); if (!m || !e.d) return; const k = l.ID + e.d + m[1]; if (vistos.has(k)) return; vistos.add(k); (por[e.d] = por[e.d] || []).push({ l, n:+m[1] }); }));
+  const dias = Object.keys(por).sort().reverse(), total = dias.reduce((s, d) => s + por[d].length, 0);
+  const dl = d => { const t = new Date(d + "T12:00").toLocaleDateString("es-ES", { weekday:"long", day:"numeric", month:"long" }); return t.charAt(0).toUpperCase() + t.slice(1); };
+  const estado = l => respondio(l) ? '<span class="chip ok">Ha respondido</span>' : vioVideo(l) ? '<span class="chip ok">Vio el vídeo</span>' : "";
+  return `<div class="wrap"><div class="head"><div><h1>Emails enviados</h1><p class="num">${total} en total · ${dias.length} días · ${por[S.hoy] ? por[S.hoy].length : 0} hoy</p></div></div>
+    ${dias.map(d => `<div class="card" style="margin-bottom:14px"><h3>${esc(dl(d))}${d === S.hoy ? " · hoy" : ""} <span class="muted">${por[d].length}</span></h3>
+      ${por[d].sort((a, b) => a.l.Negocio.localeCompare(b.l.Negocio)).map(({ l, n }) => `<div class="row" onclick="openDrawer('${l.ID}')"><div class="mid"><div class="t">${esc(l.Negocio)}</div><div class="s">${esc([ex(l).contacto, emailDe(l)].filter(Boolean).join(" · "))}</div></div>${estado(l)}<span class="chip dark">Email ${n}</span></div>`).join("")}</div>`).join("") || '<div class="card"><div class="empty">Todavía no hay emails enviados</div></div>'}
+  </div>`;
+}
 function emailEnviado(id){
   const l = S.rows.find(x => x.ID === id), n = pasoEmail(l) + 1;
   modal(`<h3>Email ${n} enviado a ${esc(l.Negocio)}</h3>
     ${n === 1 ? `<div class="fields" style="margin-top:12px"><label class="full">Enlace de su vídeo (Loom)<input class="inp" id="mloom" placeholder="https://www.loom.com/share/…" value="${esc(ex(l).loom || "")}"></label></div>` : ""}
-    <p class="muted" style="margin-top:12px">${n < 4 ? `El siguiente (${esc(SECUENCIA[n].que.toLowerCase())}) te lo pongo para el ${fmtDia(enDias(SECUENCIA[n].dia - SECUENCIA[n - 1].dia).slice(0, 10)).toLowerCase()}.` : "Era el último: si no responde, queda aparcado."}</p>
+    <p class="muted" style="margin-top:12px">${n < 4 ? `El siguiente (${esc(SECUENCIA[n].que.toLowerCase())}) te lo pongo para el ${fmtDia(proximoEnvio(l, n + 1).slice(0, 10)).toLowerCase()}.` : "Era el último: si no responde, queda aparcado."}</p>
     <div class="foot"><button class="btn sec" onclick="closeModal()">Cancelar</button><button class="btn pri" onclick="confirmarEnviado('${id}',${n})">Guardar</button></div>`);
 }
 function confirmarEnviado(id, n){
-  const loom = (($("#mloom") || {}).value || "").trim();
+  const loom = (($("#mloom") || {}).value || "").trim(), l = S.rows.find(x => x.ID === id);
   closeModal();
   let set;
-  if (n < 4){ const f = enDias(SECUENCIA[n].dia - SECUENCIA[n - 1].dia); set = { Estado:"SEGUIMIENTO", "Próxima acción":`Email ${f}: email ${n + 1}`, Notas:`email · email ${n} enviado` + (loom ? " · " + loom : "") }; }
+  if (n < 4){ const f = proximoEnvio(l, n + 1); set = { Estado:"SEGUIMIENTO", "Próxima acción":`Email ${f}: email ${n + 1}`, Notas:`email · email ${n} enviado` + (loom ? " · " + loom : "") }; }
   else set = { Estado:"APARCADO", "Próxima acción":"", Notas:"email · email 4 enviado · secuencia terminada sin respuesta" };
   guardar(id, set, loom ? { loom } : null, `Email ${n} apuntado`);
 }
