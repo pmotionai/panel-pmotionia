@@ -453,7 +453,7 @@ async function api(p, body){
     return j;
   } finally { loading(false); }
 }
-function setData(d){ S.rows = d.rows || []; S.extras = d.extras || {}; S.hoy = d.hoy || S.hoy; S.quien = d.quien || S.quien; if (d.gmail !== undefined) S.gmail = d.gmail; }
+function setData(d){ S.rows = d.rows || []; S.extras = d.extras || {}; S.visitas = d.visitas || {}; S.hoy = d.hoy || S.hoy; S.quien = d.quien || S.quien; if (d.gmail !== undefined) S.gmail = d.gmail; }
 async function cargar(fresh){
   const d = await api("datos" + (fresh ? "?fresh=1" : "")); setData(d);
   $("#mename").textContent = S.quien; $("#avatar").textContent = (S.quien || "?")[0];
@@ -543,7 +543,9 @@ const SECUENCIA = [
 // La cuenta de Gmail de Axia llega del servidor (S.gmail) solo para Pau; sin ella, Gmail abre la cuenta por defecto
 const gm = (q = "", hash = "") => "https://mail.google.com/mail/" + ((S.gmail || q) ? "?" + [S.gmail && "authuser=" + encodeURIComponent(S.gmail), q].filter(Boolean).join("&") : "") + hash;
 function pasoEmail(l){ let m = 0; historial(l).forEach(e => { const x = e.t.match(/email (\d) enviado/i); if (x) m = Math.max(m, +x[1]); }); return m; }
-const vioVideo = l => !!ex(l).visto || historial(l).some(e => /vio el v[ií]deo/i.test(e.t));
+const codigoVideo = l => { const m = String(l.Notas || "").match(/axia\.company\/v\/([0-9a-f]{8})/); return m ? m[1] : ""; };
+const visitasDe = l => (S.visitas || {})[codigoVideo(l)] || null;
+const vioVideo = l => !!ex(l).visto || !!visitasDe(l) || historial(l).some(e => /vio el v[ií]deo/i.test(e.t));
 const respondio = l => historial(l).some(e => /ha respondido/i.test(e.t));
 const enSecuencia = l => abierto(l) && ["nuevo","contactado"].includes(etapaDe(l).k);
 const emailDe = l => String(ex(l).email || "").trim();
@@ -623,7 +625,7 @@ function vEnviados(){
   S.rows.forEach(l => historial(l).forEach(e => { const m = e.t.match(/email (\d) enviado/i); if (!m || !e.d) return; const k = l.ID + e.d + m[1]; if (vistos.has(k)) return; vistos.add(k); (por[e.d] = por[e.d] || []).push({ l, n:+m[1] }); }));
   const dias = Object.keys(por).sort().reverse(), total = dias.reduce((s, d) => s + por[d].length, 0);
   const dl = d => { const t = new Date(d + "T12:00").toLocaleDateString("es-ES", { weekday:"long", day:"numeric", month:"long" }); return t.charAt(0).toUpperCase() + t.slice(1); };
-  const estado = l => respondio(l) ? '<span class="chip ok">Ha respondido</span>' : vioVideo(l) ? '<span class="chip ok">Vio el vídeo</span>' : "";
+  const estado = l => { const v = visitasDe(l); return (respondio(l) ? '<span class="chip ok">Ha respondido</span>' : "") + (v ? `<span class="chip ok" title="Última: ${esc(v.ultima.slice(0, 16).replace("T", " "))} UTC">Vio el vídeo${v.n > 1 ? " · " + v.n + " veces" : ""}</span>` : vioVideo(l) ? '<span class="chip ok">Vio el vídeo</span>' : ""); };
   return `<div class="wrap"><div class="head"><div><h1>Emails enviados</h1><p class="num">${total} en total · ${dias.length} días · ${por[S.hoy] ? por[S.hoy].length : 0} hoy</p></div></div>
     ${dias.map(d => `<div class="card" style="margin-bottom:14px"><h3>${esc(dl(d))}${d === S.hoy ? " · hoy" : ""} <span class="muted">${por[d].length}</span></h3>
       ${por[d].sort((a, b) => a.l.Negocio.localeCompare(b.l.Negocio)).map(({ l, n }) => `<div class="row" onclick="openDrawer('${l.ID}')"><div class="mid"><div class="t">${esc(l.Negocio)}</div><div class="s">${esc([ex(l).contacto, emailDe(l)].filter(Boolean).join(" · "))}</div></div>${estado(l)}<span class="chip dark">Email ${n}</span></div>`).join("")}</div>`).join("") || '<div class="card"><div class="empty">Todavía no hay emails enviados</div></div>'}

@@ -66,9 +66,9 @@ async function suyo(id, q){
 }
 
 async function datos(q, fresh){
-  const [rows, ex] = await Promise.all([crm.leads(fresh), extras(fresh)]);
+  const [rows, ex, vis] = await Promise.all([crm.leads(fresh), extras(fresh), q === "Pau" ? visitas(fresh).catch(() => ({})) : {}]);
   // gmail: la cuenta de Google de Axia (variable AXIA_GMAIL en Render), para abrir los enlaces de Gmail en esa cuenta; solo para Pau
-  return { rows:crm.deQuien(rows, q), extras:ex, hoy:hoyMadrid(), quien:q, gmail:q === "Pau" ? (E.AXIA_GMAIL || "") : "" };
+  return { rows:crm.deQuien(rows, q), extras:ex, visitas:vis, hoy:hoyMadrid(), quien:q, gmail:q === "Pau" ? (E.AXIA_GMAIL || "") : "" };
 }
 async function guardar(b, q){
   const id = String(b.id || ""); if (!esId(id)) throw new Error("Falta el ID");
@@ -120,6 +120,29 @@ async function marcarReel(b, q){
   return { reels:lista };
 }
 
+// Visitas a las páginas de vídeo (axia.company/v/<código>/): cada página avisa con una imagen invisible a los 3 s de estar abierta.
+// Se guarda en la clave kv «axia-visitas» = { código: { n, primera, ultima, ts:[últimas 20] } }. Sin cookies ni datos personales (ni IP).
+const BOT = /bot|crawl|spider|preview|scan|headless|curl|wget|python|node-fetch|facebookexternalhit|slurp|monitor|virus|safelinks|proofpoint|mimecast|barracuda/i;
+let visCache = null, visCola = Promise.resolve();
+async function visitas(force){
+  if (visCache && !force) return visCache;
+  const r = await hoja({ action:"kv", clave:"axia-visitas" });
+  try { visCache = r.valor ? JSON.parse(r.valor) : {}; } catch (e) { visCache = {}; }
+  return visCache;
+}
+function visita(req, res){
+  const gif = Buffer.from("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", "base64");
+  res.writeHead(200, { "Content-Type":"image/gif", "Cache-Control":"no-store", "Access-Control-Allow-Origin":"*" }); res.end(gif);
+  const c = String(new URL(req.url, "http://x").searchParams.get("c") || "");
+  if (!/^[0-9a-f]{8}$/.test(c) || BOT.test(req.headers["user-agent"] || "")) return;
+  visCola = visCola.then(async () => {
+    const all = await visitas(true), v = all[c] || { n:0, primera:"", ultima:"", ts:[] }, ahora = new Date().toISOString();
+    if (v.ts.length && Date.now() - Date.parse(v.ts[v.ts.length - 1]) < 60000) return; // recargas seguidas = misma visita
+    v.n++; v.primera = v.primera || ahora; v.ultima = ahora; v.ts = [...v.ts, ahora].slice(-20); all[c] = v;
+    await hoja({ action:"kv", clave:"axia-visitas", valor:all }); visCache = all;
+  }).catch(e => console.error("visita:", e.message));
+}
+
 async function handle(req, res, P, send, readBody){
   const q = req.quien;
   const ok = p => p.then(d => send(res, 200, d)).catch(e => send(res, 502, { error:String(e.message || e) }));
@@ -140,4 +163,4 @@ async function handle(req, res, P, send, readBody){
     send(res, 404, { error:"no" });
   });
 }
-module.exports = { handle };
+module.exports = { handle, visita };

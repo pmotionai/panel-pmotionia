@@ -50,6 +50,8 @@ http.createServer((req, res) => {
   const url = new URL(req.url, "http://x"), P = url.pathname, POST = req.method === "POST";
   if (P === "/api/vapid") return vKey ? send(res, 200, VPUB, "text/plain") : send(res, 503, "sin claves", "text/plain");
   // Cal.com avisa de cada reunión reservada desde la página de la bio → tarea en Todoist
+  // Las páginas de vídeo de axia.company avisan aquí (imagen invisible, sin PIN) cuando alguien las ve
+  if (P === "/api/axia/visita") return require("./axia").visita(req, res);
   if (P === "/api/calcom" && POST) return require("./calcom").handle(req, res, send);
   if (P.startsWith("/api/")){
     const Q = quien(req.headers["x-pin"]);
