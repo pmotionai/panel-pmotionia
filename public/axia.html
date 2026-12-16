@@ -502,19 +502,21 @@ function vHoy(){
   const pend = abiertos.filter(l => nextDate(l) && nextDate(l) <= S.hoy).sort((a, b) => (nextDate(a) + nextTime(a)).localeCompare(nextDate(b) + nextTime(b)));
   // sin próxima acción: no cuentan los que esperan su email 1 (están en la pestaña Emails)
   const sin = abiertos.filter(l => !nextDate(l) && !(enSecuencia(l) && ["email","investigar"].includes(toca(l).tipo) && !pasoEmail(l)));
-  const est = abiertos.filter(estancado).filter(l => !pend.includes(l) && !sin.includes(l) && pasoEmail(l));
   const [s0, s1] = semana(), sem = emailsEntre(s0, s1), reu = reunionesSemana();
   const env = S.rows.filter(l => pasoEmail(l) > 0), vist = env.filter(vioVideo).length, resp = env.filter(respondio).length;
   const hoyMail = colaEmails().length;
   const hora = +new Intl.DateTimeFormat("es-ES",{hour:"numeric",hour12:false,timeZone:"Europe/Madrid"}).format(new Date());
   const saludo = hora < 14 ? "Buenos días" : hora < 21 ? "Buenas tardes" : "Buenas noches";
   const fecha = new Intl.DateTimeFormat("es-ES",{weekday:"long",day:"numeric",month:"long"}).format(new Date(S.hoy + "T12:00"));
-  const ev = S.agenda.filter(e => String(e.inicio).slice(0, 10) === S.hoy);
+  const hechos = enviadosHoy();
   const fila = l => `<div class="row" onclick="openDrawer('${l.ID}')"><span class="stage" style="--c:${etapaDe(l).c}"><i></i></span><div class="mid"><div class="t">${esc(l.Negocio)}</div><div class="s">${esc(l["Próxima acción"] || ex(l).contacto || l.Zona || "")}</div></div>${nextChip(l)}</div>`;
   // Emails de hoy: los nuevos (email 1) y los reenvíos que tocan según la norma (días 0-2-8-16, martes a jueves)
   const cola = colaEmails(), nuevos = cola.filter(l => !pasoEmail(l)), otraVez = cola.filter(l => pasoEmail(l));
   const prox = esperando().filter(l => toca(l).tipo === "email"), sigDia = prox.length ? nextDate(prox[0]) : "", sig = prox.filter(l => nextDate(l) === sigDia);
-  const filaMail = l => `<div class="row" onclick="openDrawer('${l.ID}')"><div class="mid"><div class="t">${esc(l.Negocio)}</div><div class="s">${esc([ex(l).contacto, emailDe(l)].filter(Boolean).join(" · "))}</div></div>${correoDe(l).comentario ? '<span class="chip ok">Comentado</span>' : ""}<span class="chip ${toca(l).tipo === "conversa" ? "ok" : "dark"}">${toca(l).tipo === "conversa" ? "Contestar" : "Email " + toca(l).n}</span></div>`;
+  const filaMail = l => { const n = pasoEmail(l) + 1, c = correoDe(l), conv = toca(l).tipo === "conversa";
+    const chip = conv ? '<span class="chip ok">Contestar</span>' : n === 1 ? (c.tipo ? `<span class="chip ok">${TIPOS[c.tipo]}</span>` : c.comentario ? '<span class="chip warn">Elige software o redes</span>' : '<span class="chip warn">Falta tu comentario</span>') : (c.orden ? `<span class="chip ok">Email ${n} · pedido</span>` : `<span class="chip dark">Enviar email ${n}</span>`);
+    return `<div class="row" onclick="openDrawer('${l.ID}')"><div class="mid"><div class="t">${esc(l.Negocio)}</div><div class="s">${esc([ex(l).contacto, emailDe(l)].filter(Boolean).join(" · "))}</div></div>${chip}</div>`; };
+  const filaHecho = ([l, n]) => { const v = visitasDe(l); return `<div class="row" onclick="openDrawer('${l.ID}')"><div class="mid"><div class="t">${esc(l.Negocio)}</div><div class="s">${esc([ex(l).contacto, emailDe(l)].filter(Boolean).join(" · "))}</div></div>${v ? `<span class="chip ok">Vio el vídeo${v.n > 1 ? " · " + v.n : ""}</span>` : ""}<span class="chip dark">Email ${n}</span></div>`; };
   const grupo = (titulo, ls, vacio) => `<div class="faint" style="font-size:12px;font-weight:650;padding:12px 10px 4px">${titulo} · ${ls.length}</div>${ls.map(filaMail).join("") || `<div class="faint" style="font-size:13px;padding:2px 10px 6px">${vacio}</div>`}`;
   return `<div class="wrap">
     <div class="head"><div><h1>${saludo}, ${esc(S.quien)}</h1><p>${fecha.charAt(0).toUpperCase() + fecha.slice(1)}</p></div>
@@ -528,15 +530,14 @@ function vHoy(){
     <div class="grid2">
       <div class="col">
         <div class="card"><h3>Emails para enviar hoy <span class="muted">${cola.length}</span></h3>
-          ${grupo("Nuevos", nuevos, "Hoy no hay despachos nuevos preparados.")}
-          ${grupo("Para volver a enviar", otraVez, "Hoy no toca ningún reenvío.")}
+          ${grupo("Email 1 · déjame tu comentario", nuevos, "Hoy no hay despachos nuevos preparados.")}
+          ${grupo("Seguimientos · pulsa «Enviar»", otraVez, "Hoy no toca ningún seguimiento.")}
           ${sigDia ? grupo("Siguiente envío · " + fmtDia(sigDia).toLowerCase(), sig, "") : ""}
         </div>
         ${sin.length ? `<div class="card"><h3>Sin próxima acción <span class="muted">${sin.length} · cada despacho abierto necesita un siguiente paso</span></h3>${sin.slice(0, 8).map(fila).join("")}</div>` : ""}
       </div>
       <div class="col">
-        <div class="card"><h3>Agenda de hoy</h3>${ev.length ? ev.map(e => `<div class="row" style="cursor:default"><span class="num muted" style="min-width:42px">${e.todoElDia ? "Día" : String(e.inicio).slice(11, 16)}</span><div class="mid"><div class="t">${esc(e.titulo)}</div>${e.lugar ? `<div class="s">${esc(e.lugar)}</div>` : ""}</div></div>`).join("") : `<div class="empty">${S.quien === "Pau" ? "Sin eventos en el calendario" : "La agenda solo la ve Pau"}</div>`}</div>
-        <div class="card"><h3>Estancados <span class="muted">más de 7 días sin moverse</span></h3>${est.slice(0, 6).map(l => `<div class="row" onclick="openDrawer('${l.ID}')"><span class="stage" style="--c:${etapaDe(l).c}"><i></i></span><div class="mid"><div class="t">${esc(l.Negocio)}</div><div class="s">${etapaDe(l).n} · ${diasDesde(actualizado(l))} días</div></div></div>`).join("") || '<div class="empty">Todo se está moviendo</div>'}</div>
+        <div class="card"><h3>Emails enviados hoy <span class="muted">${hechos.length}</span></h3>${hechos.map(filaHecho).join("") || '<div class="empty">Todavía no ha salido ninguno</div>'}</div>
       </div>
     </div></div>`;
 }
@@ -596,6 +597,8 @@ function reenvios(){
   const ls = esperando().filter(l => toca(l).tipo === "email" && pasoEmail(l) && dias.includes(diasEnvio(l).pop()));
   return { dias, ls };
 }
+// Enviados hoy: [despacho, nº de email]
+const enviadosHoy = () => S.rows.flatMap(l => historial(l).filter(e => e.d === S.hoy).map(e => (String(e.t).match(/email (\d) enviado/i) || [])[1]).filter(Boolean).map(n => [l, +n]));
 const porInvestigar = () => S.rows.filter(l => enSecuencia(l) && toca(l).tipo === "investigar");
 
 /* Antes de enviar (16/12): Pau mira su web y redes y deja un comentario; Claude redacta y el texto sale aquí. Sin texto, se ve la plantilla. */
@@ -611,23 +614,49 @@ const nombrePila = l => String(ex(l).contacto || "").split(/\s+y\s+/).map(x => x
 const correoDe = l => { const c = (S.correos || {})[l.ID]; return c && c.paso === pasoEmail(l) + 1 ? c : {}; };
 function textoEmail(l){ const c = correoDe(l), cod = codigoVideo(l); return c.texto || PLANTILLAS[pasoEmail(l) + 1](nombrePila(l), cod ? "https://axia.company/v/" + cod + "/" : "‹enlace de su vídeo›"); }
 const buscarEn = q => "https://www.google.com/search?q=" + encodeURIComponent(q);
+const TIPOS = { software:"Software + vídeo", redes:"Redes sociales" };
 function bloqueCorreo(l){
   if (!abierto(l)) return "";
   const enEmail = enSecuencia(l) && ["email","investigar"].includes(toca(l).tipo);
-  const n = pasoEmail(l) + 1, c = correoDe(l), web = String(l["Web actual"] || "");
+  const n = pasoEmail(l) + 1, c = correoDe(l), web = String(l["Web actual"] || ""), id = l.ID;
   const enlace = (u, t) => `<a class="btn sec sm" href="${esc(u)}" target="_blank" rel="noopener">${t}</a>`;
-  return `<div class="sec"><h4>${enEmail ? `Email ${n} · antes de enviar` : "Dime qué enviarle"}</h4>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">${web ? enlace(/^http/.test(web) ? web : "https://" + web, "Su web ↗") : ""}${enlace(buscarEn(l.Negocio + " instagram"), "Instagram ↗")}${enlace(buscarEn(l.Negocio + " linkedin"), "LinkedIn ↗")}${enlace(buscarEn(l.Negocio + " " + (l.Zona || "") + " reseñas"), "Reseñas ↗")}</div>
-    <textarea class="inp" id="mcom" rows="4" placeholder="¿Sobre el programa (lleva vídeo) o sobre las redes (sin vídeo)? Y qué has visto en su web o sus redes" oninput="dirty=true">${esc(c.comentario || "")}</textarea>
-    <div style="margin-top:8px"><button class="btn pri sm" onclick="guardarComentario('${l.ID}')">Guardar comentario</button></div>
-    ${enEmail ? `<div style="display:flex;align-items:center;gap:8px;margin:14px 0 6px"><span class="chip ${c.texto ? "ok" : "warn"}">${c.texto ? "Redactado · revísalo" : "Plantilla"}</span></div>
-    <div style="white-space:pre-wrap;font-size:13px;line-height:1.5;border:1px solid rgba(127,127,127,.25);border-radius:10px;padding:12px">${esc(textoEmail(l))}</div>
-    <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn sec sm" onclick="copiarEmail('${l.ID}')">Copiar email</button>${emailDe(l) ? enlace(n === 1 ? gmailNuevo(l) : gmailBuscar(l), n === 1 ? "Escribir en Gmail" : "Abrir el hilo en Gmail") : ""}</div>` : ""}
-  </div>`;
+  const links = `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">${web ? enlace(/^http/.test(web) ? web : "https://" + web, "Su web ↗") : ""}${enlace(buscarEn(l.Negocio + " instagram"), "Instagram ↗")}${enlace(buscarEn(l.Negocio + " linkedin"), "LinkedIn ↗")}${enlace(buscarEn(l.Negocio + " " + (l.Zona || "") + " reseñas"), "Reseñas ↗")}</div>`;
+  const tipos = `<div style="display:flex;gap:8px;margin-bottom:10px">${Object.entries(TIPOS).map(([k, t]) => `<button class="btn ${c.tipo === k ? "pri" : "sec"} sm" onclick="elegirTipo('${id}','${k}')">${t}</button>`).join("")}</div>`;
+  const caja = ph => `<textarea class="inp" id="mcom" rows="3" placeholder="${ph}" oninput="dirty=true">${esc(c.comentario || "")}</textarea><div style="margin-top:8px"><button class="btn sec sm" onclick="guardarComentario('${id}')">Guardar comentario</button></div>`;
+  const vista = () => `<div style="display:flex;align-items:center;gap:8px;margin:14px 0 6px"><span class="chip ${c.texto ? "ok" : "warn"}">${c.texto ? "Redactado · revísalo" : "Plantilla"}</span><button class="btn sec sm" onclick="copiarEmail('${id}')">Copiar</button></div>
+    <div style="white-space:pre-wrap;font-size:13px;line-height:1.5;border:1px solid rgba(127,127,127,.25);border-radius:10px;padding:12px">${esc(textoEmail(l))}</div>`;
+  if (!enEmail) return `<div class="sec"><h4>Dime qué enviarle</h4>${links}${tipos}${caja("Qué has visto en su web o sus redes")}</div>`;
+  if (n === 1) return `<div class="sec"><h4>Email 1 · ¿qué le enviamos?</h4>${links}${tipos}${caja("Qué has visto en su web o sus redes y qué quieres que le diga")}
+    ${c.tipo ? `<div class="faint" style="font-size:12.5px;margin-top:8px">Con esto lo preparo y lo envío yo${c.tipo === "software" ? ", con el vídeo de su sistema" : ", sin vídeo"}.</div>` : ""}${c.texto ? vista() : ""}</div>`;
+  const yaToca = !nextDate(l) || nextDate(l) <= S.hoy;
+  return `<div class="sec"><h4>Emails enviados</h4>${listaEnviados(l)}</div>
+  <div class="sec"><h4>Email ${n}</h4>${vista()}
+    <div style="margin-top:12px">${c.orden ? `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="chip ok">Pedido · ${esc(c.orden.slice(11))}</span><span class="faint" style="font-size:12.5px">Lo envío yo y lo apunto aquí</span><button class="btn sec sm" onclick="pedirEnvio('${id}',false)">Cancelar</button></div>`
+      : yaToca ? `<button class="btn pri" onclick="pedirEnvio('${id}',true)">Enviar email ${n}</button>` : `<span class="chip warn">Le toca ${fmtDia(nextDate(l)).toLowerCase()}</span>`}</div>
+    <div style="margin-top:12px">${caja("¿Algo que cambiar en este email? (opcional)")}</div></div>`;
+}
+function listaEnviados(l){
+  const id = l.ID, M = (S.mails = S.mails || {});
+  if (M[id] === undefined){ M[id] = null; api("enviados?id=" + id).then(d => { M[id] = d.enviados || {}; if (S.open === id && !dirty) renderDrawer(); }).catch(() => { M[id] = {}; }); }
+  const hechos = historial(l).map(e => [e, (String(e.t).match(/email (\d) enviado/i) || [])[1]]).filter(x => x[1]).sort((a, b) => a[1] - b[1]);
+  if (!hechos.length) return '<div class="faint" style="font-size:13px">Ninguno todavía</div>';
+  return hechos.map(([e, k]) => { const m = (M[id] || {})[k];
+    return `<details style="border:1px solid rgba(127,127,127,.2);border-radius:10px;padding:8px 12px;margin-bottom:6px"><summary style="cursor:pointer;font-size:13.5px"><b>Email ${k}</b> · ${esc(e.d ? fmtDia(e.d) : "")}</summary>
+      <div style="white-space:pre-wrap;font-size:13px;line-height:1.5;margin-top:8px">${m && m.texto ? esc(m.texto) : M[id] === null ? "Cargando…" : `<span class="faint">El texto no está guardado aquí.</span> <a href="${esc(gmailBuscar(l))}" target="_blank" rel="noopener">Verlo en Gmail ↗</a>`}</div></details>`; }).join("");
 }
 function guardarComentario(id){
   const l = S.rows.find(x => x.ID === id), comentario = $("#mcom").value.trim();
   dirty = false; guardar(id, {}, null, "Comentario guardado", { paso:pasoEmail(l) + 1, comentario });
+}
+function elegirTipo(id, tipo){
+  const l = S.rows.find(x => x.ID === id), com = $("#mcom"), correo = { paso:pasoEmail(l) + 1, tipo };
+  if (com && dirty) correo.comentario = com.value.trim();
+  dirty = false; guardar(id, {}, null, TIPOS[tipo] + " · apuntado", correo);
+}
+function pedirEnvio(id, si){
+  const l = S.rows.find(x => x.ID === id), com = $("#mcom"), correo = { paso:pasoEmail(l) + 1, orden:si };
+  if (com && dirty) correo.comentario = com.value.trim();
+  dirty = false; guardar(id, {}, null, si ? "Apuntado: lo envío yo" : "Envío cancelado", correo);
 }
 function copiarEmail(id){
   const t = textoEmail(S.rows.find(x => x.ID === id));

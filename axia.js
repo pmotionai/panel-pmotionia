@@ -61,6 +61,9 @@ async function guardarCorreo(id, c, enviado){
     const paso = Number(c.paso) || 1, cur = all[id] && all[id].paso === paso ? all[id] : { paso };
     if (c.comentario !== undefined) cur.comentario = String(c.comentario).trim().slice(0, 1000);
     if (c.texto !== undefined) cur.texto = String(c.texto).trim().slice(0, 2000);
+    // 16/12: Pau elige qué email es (software + vídeo o redes) y pulsa «Enviar email N» (orden = cuándo lo pidió; null = cancelado)
+    if (c.tipo !== undefined) cur.tipo = ["software", "redes"].includes(c.tipo) ? c.tipo : "";
+    if (c.orden !== undefined) { if (c.orden) cur.orden = hoyMadrid() + " " + hora(); else delete cur.orden; }
     all[id] = cur;
   }
   const r = await hoja({ action:"kv", clave:"axia-correos", valor:all });
@@ -87,6 +90,13 @@ async function suyo(id, q){
   if (q === "Pau") return;
   const l = (await crm.leads()).find(x => x.ID === id);
   if (!l || !crm.deQuien([l], q).length) throw new Error("Este negocio no está en tu lista");
+}
+
+// Emails ya enviados a cada despacho, con su texto (16/12): una clave por despacho, «axia-mail-<ID>» = {N:{fecha, texto}}
+async function enviados(id, q){
+  if (q !== "Pau" || !esId(id)) return { enviados:{} };
+  const r = await hoja({ action:"kv", clave:"axia-mail-" + id });
+  try { return { enviados:r.valor ? JSON.parse(r.valor) : {} }; } catch (e) { return { enviados:{} }; }
 }
 
 async function datos(q, fresh){
@@ -173,6 +183,7 @@ async function handle(req, res, P, send, readBody){
   const ok = p => p.then(d => send(res, 200, d)).catch(e => send(res, 502, { error:String(e.message || e) }));
   if (req.method === "GET"){
     if (P === "/api/axia/datos") return ok(datos(q, new URL(req.url, "http://x").searchParams.has("fresh")));
+    if (P === "/api/axia/enviados") return ok(enviados(new URL(req.url, "http://x").searchParams.get("id"), q));
     if (P === "/api/axia/guion") return send(res, 200, { texto:guion() });
     if (P === "/api/axia/reels") return ok(q === "Pau" ? reels().then(r => ({ reels:r })) : Promise.resolve({ reels:[] }));
     if (P === "/api/axia/agenda") return ok(q === "Pau" ? crm.agenda() : Promise.resolve({ conectado:false, eventos:[] }));
