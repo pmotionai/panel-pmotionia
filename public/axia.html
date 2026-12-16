@@ -612,16 +612,17 @@ const correoDe = l => { const c = (S.correos || {})[l.ID]; return c && c.paso ==
 function textoEmail(l){ const c = correoDe(l), cod = codigoVideo(l); return c.texto || PLANTILLAS[pasoEmail(l) + 1](nombrePila(l), cod ? "https://axia.company/v/" + cod + "/" : "‹enlace de su vídeo›"); }
 const buscarEn = q => "https://www.google.com/search?q=" + encodeURIComponent(q);
 function bloqueCorreo(l){
-  if (!enSecuencia(l) || toca(l).tipo !== "email") return "";
+  if (!abierto(l)) return "";
+  const enEmail = enSecuencia(l) && ["email","investigar"].includes(toca(l).tipo);
   const n = pasoEmail(l) + 1, c = correoDe(l), web = String(l["Web actual"] || "");
   const enlace = (u, t) => `<a class="btn sec sm" href="${esc(u)}" target="_blank" rel="noopener">${t}</a>`;
-  return `<div class="sec"><h4>Email ${n} · antes de enviar</h4>
+  return `<div class="sec"><h4>${enEmail ? `Email ${n} · antes de enviar` : "Dime qué enviarle"}</h4>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">${web ? enlace(/^http/.test(web) ? web : "https://" + web, "Su web ↗") : ""}${enlace(buscarEn(l.Negocio + " instagram"), "Instagram ↗")}${enlace(buscarEn(l.Negocio + " linkedin"), "LinkedIn ↗")}${enlace(buscarEn(l.Negocio + " " + (l.Zona || "") + " reseñas"), "Reseñas ↗")}</div>
-    <textarea class="inp" id="mcom" rows="4" placeholder="Qué has visto en su web o sus redes, o qué quieres que diga" oninput="dirty=true">${esc(c.comentario || "")}</textarea>
+    <textarea class="inp" id="mcom" rows="4" placeholder="¿Sobre el programa (lleva vídeo) o sobre las redes (sin vídeo)? Y qué has visto en su web o sus redes" oninput="dirty=true">${esc(c.comentario || "")}</textarea>
     <div style="margin-top:8px"><button class="btn pri sm" onclick="guardarComentario('${l.ID}')">Guardar comentario</button></div>
-    <div style="display:flex;align-items:center;gap:8px;margin:14px 0 6px"><span class="chip ${c.texto ? "ok" : "warn"}">${c.texto ? "Redactado · revísalo" : "Plantilla"}</span></div>
+    ${enEmail ? `<div style="display:flex;align-items:center;gap:8px;margin:14px 0 6px"><span class="chip ${c.texto ? "ok" : "warn"}">${c.texto ? "Redactado · revísalo" : "Plantilla"}</span></div>
     <div style="white-space:pre-wrap;font-size:13px;line-height:1.5;border:1px solid rgba(127,127,127,.25);border-radius:10px;padding:12px">${esc(textoEmail(l))}</div>
-    <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn sec sm" onclick="copiarEmail('${l.ID}')">Copiar email</button>${emailDe(l) ? enlace(n === 1 ? gmailNuevo(l) : gmailBuscar(l), n === 1 ? "Escribir en Gmail" : "Abrir el hilo en Gmail") : ""}</div>
+    <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn sec sm" onclick="copiarEmail('${l.ID}')">Copiar email</button>${emailDe(l) ? enlace(n === 1 ? gmailNuevo(l) : gmailBuscar(l), n === 1 ? "Escribir en Gmail" : "Abrir el hilo en Gmail") : ""}</div>` : ""}
   </div>`;
 }
 function guardarComentario(id){
