@@ -511,6 +511,11 @@ function vHoy(){
   const fecha = new Intl.DateTimeFormat("es-ES",{weekday:"long",day:"numeric",month:"long"}).format(new Date(S.hoy + "T12:00"));
   const ev = S.agenda.filter(e => String(e.inicio).slice(0, 10) === S.hoy);
   const fila = l => `<div class="row" onclick="openDrawer('${l.ID}')"><span class="stage" style="--c:${etapaDe(l).c}"><i></i></span><div class="mid"><div class="t">${esc(l.Negocio)}</div><div class="s">${esc(l["Próxima acción"] || ex(l).contacto || l.Zona || "")}</div></div>${nextChip(l)}</div>`;
+  // Emails de hoy: los nuevos (email 1) y los reenvíos que tocan según la norma (días 0-3-8-16, martes a jueves)
+  const cola = colaEmails(), nuevos = cola.filter(l => !pasoEmail(l)), otraVez = cola.filter(l => pasoEmail(l));
+  const prox = esperando().filter(l => toca(l).tipo === "email"), sigDia = prox.length ? nextDate(prox[0]) : "", sig = prox.filter(l => nextDate(l) === sigDia);
+  const filaMail = l => `<div class="row" onclick="openDrawer('${l.ID}')"><div class="mid"><div class="t">${esc(l.Negocio)}</div><div class="s">${esc([ex(l).contacto, emailDe(l)].filter(Boolean).join(" · "))}</div></div><span class="chip ${toca(l).tipo === "conversa" ? "ok" : "dark"}">${toca(l).tipo === "conversa" ? "Contestar" : "Email " + toca(l).n}</span></div>`;
+  const grupo = (titulo, ls, vacio) => `<div class="faint" style="font-size:12px;font-weight:650;padding:12px 10px 4px">${titulo} · ${ls.length}</div>${ls.map(filaMail).join("") || `<div class="faint" style="font-size:13px;padding:2px 10px 6px">${vacio}</div>`}`;
   return `<div class="wrap">
     <div class="head"><div><h1>${saludo}, ${esc(S.quien)}</h1><p>${fecha.charAt(0).toUpperCase() + fecha.slice(1)}</p></div>
       <div class="acts"><button class="btn sec" onclick="nuevoDespacho()">${svg('<path d="M12 5v14M5 12h14"/>')}Nuevo despacho</button><button class="btn pri" onclick="go('emails')">${svg(ICON.email)}Emails de hoy${hoyMail ? ` · ${hoyMail}` : ""}</button></div></div>
@@ -522,7 +527,11 @@ function vHoy(){
     </div>
     <div class="grid2">
       <div class="col">
-        <div class="card"><h3>Para hoy <span class="muted">${pend.length}</span></h3>${pend.map(fila).join("") || '<div class="empty">Nada vencido ni para hoy. Buen momento para preparar emails a despachos nuevos.</div>'}</div>
+        <div class="card"><h3>Emails para enviar hoy <span class="muted">${cola.length}</span></h3>
+          ${grupo("Nuevos", nuevos, "Hoy no hay despachos nuevos preparados.")}
+          ${grupo("Para volver a enviar", otraVez, "Hoy no toca ningún reenvío.")}
+          ${sigDia ? grupo("Siguiente envío · " + fmtDia(sigDia).toLowerCase(), sig, "") : ""}
+        </div>
         ${sin.length ? `<div class="card"><h3>Sin próxima acción <span class="muted">${sin.length} · cada despacho abierto necesita un siguiente paso</span></h3>${sin.slice(0, 8).map(fila).join("")}</div>` : ""}
       </div>
       <div class="col">
