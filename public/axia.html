@@ -580,16 +580,23 @@ function colaEmails(){
 }
 // Próximos envíos: los que ya tienen fecha para su siguiente email (o para contestar)
 const esperando = () => S.rows.filter(l => enSecuencia(l) && ["email","conversa"].includes(toca(l).tipo) && nextDate(l) > S.hoy).sort((a, b) => (nextDate(a) + nextTime(a)).localeCompare(nextDate(b) + nextTime(b)));
+// Para volver a enviar: los escritos en los dos últimos días de envío, sin respuesta y con el siguiente email aún por llegar
+const diasEnvio = l => historial(l).filter(e => e.d && /email \d enviado/i.test(e.t)).map(e => e.d).sort();
+function reenvios(){
+  const dias = [...new Set(S.rows.flatMap(diasEnvio))].filter(d => d < S.hoy).sort().slice(-2);
+  const ls = esperando().filter(l => toca(l).tipo === "email" && pasoEmail(l) && dias.includes(diasEnvio(l).pop()));
+  return { dias, ls };
+}
 const porInvestigar = () => S.rows.filter(l => enSecuencia(l) && toca(l).tipo === "investigar");
 
-function tarjetaEmail(l){
+function tarjetaEmail(l, futuro){
   const e = ex(l), t = toca(l), p = pasoEmail(l);
   const dots = SECUENCIA.map(s => `<i class="${s.n <= p ? "on" : s.n === p + 1 && t.tipo === "email" ? "next" : ""}" title="${esc(s.que)}"></i>`).join("");
   return `<div class="card mailcard">
     <div class="mtop"><div class="mid"><div class="t" onclick="openDrawer('${l.ID}')">${esc(l.Negocio)}</div>
       <div class="s">${esc([e.contacto && e.contacto + (e.cargo ? " · " + e.cargo : ""), emailDe(l)].filter(Boolean).join(" · "))}</div></div>
       <div class="seq" title="Email ${p} de 4">${dots}</div></div>
-    <div class="mchips"><span class="chip ${t.tipo === "conversa" ? "ok" : "dark"}">${esc(t.txt)}</span>${nextDate(l) && nextDate(l) < S.hoy ? `<span class="chip warn">Tocaba ${fmtDia(nextDate(l)).toLowerCase()}</span>` : ""}
+    <div class="mchips"><span class="chip ${t.tipo === "conversa" ? "ok" : "dark"}">${esc(t.txt)}</span>${futuro ? `<span class="chip warn">Toca ${fmtDia(nextDate(l)).toLowerCase()}</span>` : ""}${nextDate(l) && nextDate(l) < S.hoy ? `<span class="chip warn">Tocaba ${fmtDia(nextDate(l)).toLowerCase()}</span>` : ""}
       ${vioVideo(l) ? '<span class="chip ok">Vio el vídeo</span>' : ""}${e.loom ? `<a class="chip" href="${esc(e.loom)}" target="_blank" rel="noopener">Su vídeo ↗</a>` : ""}</div>
     <div class="macts">
       <a class="btn sec sm" href="${p || t.tipo === "conversa" ? gmailBuscar(l) : gmailNuevo(l)}" target="_blank" rel="noopener">${svg(ICON.email, 14)}${p || t.tipo === "conversa" ? "Ver en Gmail" : "Escribir en Gmail"}</a>
@@ -600,15 +607,16 @@ function tarjetaEmail(l){
     </div></div>`;
 }
 function vEmails(){
-  const q = colaEmails(), esp = esperando(), inv = porInvestigar();
+  const q = colaEmails(), re = reenvios(), esp = esperando().filter(l => !re.ls.includes(l)), inv = porInvestigar();
   const [a, b] = semana(), sem = emailsEntre(a, b);
   const fila = l => `<div class="row" onclick="openDrawer('${l.ID}')"><div class="mid"><div class="t">${esc(l.Negocio)}</div><div class="s">${esc(toca(l).txt)}${vioVideo(l) ? " · vio el vídeo" : ""}</div></div>${nextChip(l)}</div>`;
-  return `<div class="wrap"><div class="head"><div><h1>Emails</h1><p class="num">${q.length} para hoy · ${emailsDe(S.hoy)} enviados hoy · ${sem} esta semana</p></div>
+  return `<div class="wrap"><div class="head"><div><h1>Emails</h1><p class="num">${q.length} para hoy · ${re.ls.length} para volver a enviar · ${emailsDe(S.hoy)} enviados hoy · ${sem} esta semana</p></div>
     <div class="acts"><a class="btn sec" href="${gm()}" target="_blank" rel="noopener" style="text-decoration:none">${svg(ICON.email)}Abrir el Gmail de Axia</a></div></div>
     <div class="dialer"><div class="col">
       <div class="card" style="padding-bottom:6px"><h3>Para enviar hoy <span class="muted">${q.length}</span></h3></div>
       ${q.map(tarjetaEmail).join("") || `<div class="card done-all"><svg class="gem" viewBox="30 10 140 182" fill="none"><polygon points="100,20 160,72 100,182 40,72" stroke="#0a0a0a" stroke-width="9" stroke-linejoin="bevel"/></svg>
         <h2 style="font-size:20px">No toca enviar nada hoy</h2><p class="muted" style="margin-top:6px">Los seguimientos aparecen aquí el día que tocan. Para despachos nuevos, dile a Claude «prepara los emails de mañana».</p></div>`}
+      ${re.ls.length ? `<div class="card" style="padding-bottom:6px"><h3>Para volver a enviar <span class="muted">${re.ls.length}</span></h3><div class="tip" style="margin-top:0">Escritos ${re.dias.map(d => "el " + new Date(d + "T12:00").toLocaleDateString("es-ES", { weekday:"long", day:"numeric" }).replace(",", "")).join(" y ")}, sin respuesta. Cada uno sale el día que marca.</div></div>${re.ls.map(l => tarjetaEmail(l, true)).join("")}` : ""}
       <div class="card"><h3>Próximos envíos <span class="muted">${esp.length}</span></h3>${esp.map(fila).join("") || '<div class="empty">Nada programado</div>'}</div>
     </div>
     <div class="col">
