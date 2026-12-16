@@ -44,6 +44,30 @@ async function guardarExtra(id, ex){
   extrasCache = all;
 }
 
+// Comentario de Pau y email redactado del paso que toca (16/12). Van en su propia clave: {ID:{paso, comentario, texto}}.
+// Se borran al apuntar el envío, para que la celda de la hoja (máx. 49.000 caracteres) no se llene.
+let correosCache = null;
+async function correos(force){
+  if (correosCache && !force) return correosCache;
+  const r = await hoja({ action:"kv", clave:"axia-correos" });
+  try { correosCache = r.valor ? JSON.parse(r.valor) : {}; } catch (e) { correosCache = {}; }
+  return correosCache;
+}
+async function guardarCorreo(id, c, enviado){
+  if (!c && !enviado) return;
+  const all = await correos(true);
+  if (enviado){ if (!all[id]) return; delete all[id]; }
+  else {
+    const paso = Number(c.paso) || 1, cur = all[id] && all[id].paso === paso ? all[id] : { paso };
+    if (c.comentario !== undefined) cur.comentario = String(c.comentario).trim().slice(0, 1000);
+    if (c.texto !== undefined) cur.texto = String(c.texto).trim().slice(0, 2000);
+    all[id] = cur;
+  }
+  const r = await hoja({ action:"kv", clave:"axia-correos", valor:all });
+  if (!r.ok) throw new Error(r.error || "No se pudo guardar el comentario");
+  correosCache = all;
+}
+
 // Columnas de la hoja que el CRM Axia puede tocar
 const CAMPOS_HOJA = ["Negocio", "Tipo", "Zona", "Teléfono", "Dirección", "Web actual", "Ofrecer", "Origen", "Estado", "Próxima acción", "Prioridad", "Horario", "Notas"];
 const ESTADOS = ["NUEVO", "POR LLAMAR", "VOLVER A LLAMAR", "CON FECHA", "REUNIÓN", "VISITAR", "SEGUIMIENTO", "DEMO ENVIADA", "INTERESADO", "APARCADO", "NO INTERESADO", "DESCARTADO", "CLIENTE"];
@@ -66,9 +90,9 @@ async function suyo(id, q){
 }
 
 async function datos(q, fresh){
-  const [rows, ex, vis] = await Promise.all([crm.leads(fresh), extras(fresh), q === "Pau" ? visitas(fresh).catch(() => ({})) : {}]);
+  const [rows, ex, vis, cor] = await Promise.all([crm.leads(fresh), extras(fresh), q === "Pau" ? visitas(fresh).catch(() => ({})) : {}, q === "Pau" ? correos(true).catch(() => ({})) : {}]);
   // gmail: la cuenta de Google de Axia (variable AXIA_GMAIL en Render), para abrir los enlaces de Gmail en esa cuenta; solo para Pau
-  return { rows:crm.deQuien(rows, q), extras:ex, visitas:vis, hoy:hoyMadrid(), quien:q, gmail:q === "Pau" ? (E.AXIA_GMAIL || "") : "" };
+  return { rows:crm.deQuien(rows, q), extras:ex, visitas:vis, correos:cor, hoy:hoyMadrid(), quien:q, gmail:q === "Pau" ? (E.AXIA_GMAIL || "") : "" };
 }
 async function guardar(b, q){
   const id = String(b.id || ""); if (!esId(id)) throw new Error("Falta el ID");
@@ -80,6 +104,7 @@ async function guardar(b, q){
     await hoja({ action:"to_client", find:{ ID:id }, row:{} });
   } else if (Object.keys(set).length) await hoja({ action:"update", sheet:"leads", find:{ ID:id }, set });
   if (b.extra) await guardarExtra(id, b.extra);
+  await guardarCorreo(id, b.correo, /email \d enviado/i.test(set.Notas || ""));
   return datos(q, true);
 }
 async function nuevo(b, q){

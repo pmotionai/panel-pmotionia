@@ -453,15 +453,15 @@ async function api(p, body){
     return j;
   } finally { loading(false); }
 }
-function setData(d){ S.rows = d.rows || []; S.extras = d.extras || {}; S.visitas = d.visitas || {}; S.hoy = d.hoy || S.hoy; S.quien = d.quien || S.quien; if (d.gmail !== undefined) S.gmail = d.gmail; }
+function setData(d){ S.rows = d.rows || []; S.extras = d.extras || {}; S.visitas = d.visitas || {}; S.correos = d.correos || {}; S.hoy = d.hoy || S.hoy; S.quien = d.quien || S.quien; if (d.gmail !== undefined) S.gmail = d.gmail; }
 async function cargar(fresh){
   const d = await api("datos" + (fresh ? "?fresh=1" : "")); setData(d);
   $("#mename").textContent = S.quien; $("#avatar").textContent = (S.quien || "?")[0];
   render();
   if (S.quien === "Pau") api("agenda").then(a => { S.agenda = a.eventos || []; if (S.view === "hoy") render(); }).catch(() => {});
 }
-async function guardar(id, set, extra, msg){
-  try { const d = await api("guardar", { id, set, extra }); setData(d); render(); if (S.open === id) renderDrawer(); toast(msg || "Guardado"); return true; }
+async function guardar(id, set, extra, msg, correo){
+  try { const d = await api("guardar", { id, set, extra, correo }); setData(d); render(); if (S.open === id) renderDrawer(); toast(msg || "Guardado"); return true; }
   catch (e){ if (e.message !== "PIN") toast("No se ha guardado: " + e.message); return false; }
 }
 function toast(t){ const el = $("#toast"); el.textContent = t; el.classList.add("on"); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove("on"), 2600); }
@@ -514,7 +514,7 @@ function vHoy(){
   // Emails de hoy: los nuevos (email 1) y los reenvíos que tocan según la norma (días 0-3-8-16, martes a jueves)
   const cola = colaEmails(), nuevos = cola.filter(l => !pasoEmail(l)), otraVez = cola.filter(l => pasoEmail(l));
   const prox = esperando().filter(l => toca(l).tipo === "email"), sigDia = prox.length ? nextDate(prox[0]) : "", sig = prox.filter(l => nextDate(l) === sigDia);
-  const filaMail = l => `<div class="row" onclick="openDrawer('${l.ID}')"><div class="mid"><div class="t">${esc(l.Negocio)}</div><div class="s">${esc([ex(l).contacto, emailDe(l)].filter(Boolean).join(" · "))}</div></div><span class="chip ${toca(l).tipo === "conversa" ? "ok" : "dark"}">${toca(l).tipo === "conversa" ? "Contestar" : "Email " + toca(l).n}</span></div>`;
+  const filaMail = l => `<div class="row" onclick="openDrawer('${l.ID}')"><div class="mid"><div class="t">${esc(l.Negocio)}</div><div class="s">${esc([ex(l).contacto, emailDe(l)].filter(Boolean).join(" · "))}</div></div>${correoDe(l).comentario ? '<span class="chip ok">Comentado</span>' : ""}<span class="chip ${toca(l).tipo === "conversa" ? "ok" : "dark"}">${toca(l).tipo === "conversa" ? "Contestar" : "Email " + toca(l).n}</span></div>`;
   const grupo = (titulo, ls, vacio) => `<div class="faint" style="font-size:12px;font-weight:650;padding:12px 10px 4px">${titulo} · ${ls.length}</div>${ls.map(filaMail).join("") || `<div class="faint" style="font-size:13px;padding:2px 10px 6px">${vacio}</div>`}`;
   return `<div class="wrap">
     <div class="head"><div><h1>${saludo}, ${esc(S.quien)}</h1><p>${fecha.charAt(0).toUpperCase() + fecha.slice(1)}</p></div>
@@ -598,6 +598,41 @@ function reenvios(){
 }
 const porInvestigar = () => S.rows.filter(l => enSecuencia(l) && toca(l).tipo === "investigar");
 
+/* Antes de enviar (16/12): Pau mira su web y redes y deja un comentario; Claude redacta y el texto sale aquí. Sin texto, se ve la plantilla. */
+const HUECO = "‹aquí va lo que has visto: la escribo yo con tu comentario›";
+const PIE = "\n\nUn saludo,\nPau\nAxia · axia.company · 684 48 35 49";
+const PLANTILLAS = {
+  1: (n, v) => `Asunto: tu sistema en 20 segundos${n ? ", " + n : ""}\n\nEyyy${n ? " " + n : ""}, ¿qué tal?\n\nAntes de que pienses que esto es un copia-pega: ${HUECO}\n\nPrefiero mandarte esto antes que llamarte en mitad de un juicio, así que te he montado cómo funcionaría vuestro sistema. Son 20 segundos, mira:\n▶ ${v}\n\nUna pregunta rápida: ¿dónde os gustaría ahorrar más horas, en atender a los clientes (llamadas, WhatsApps, el «¿cómo va lo mío?») o en el papeleo de dentro (pedir documentos, plazos, facturas)? 😅\n\nUn abrazo!!\nPau\nAxia · axia.company · 684 48 35 49\n\nPD: si no te encaja, dímelo y no te escribo más 🙏`,
+  2: (n, v) => `Hola${n ? " " + n : ""}, ¿qué tal?\n\n¿Pudisteis ver el sistema que os monté? Os dejo el vídeo otra vez, son 20 segundos:\n▶ ${v}\n\n${HUECO}\n\nUna cosa que veo mucho en los despachos: los clientes que llaman o escriben preguntando «¿cómo va lo mío?». Con el sistema, cada uno recibe el aviso cuando su caso avanza.\n\n¿Cuántas de esas os entran a la semana, más o menos?` + PIE,
+  3: (n, v) => `Hola${n ? " " + n : ""},\n\n${HUECO}\n\nOtra cosa que se come horas por dentro: ir detrás de los clientes para que manden los papeles. Llegan sueltos por WhatsApp, falta la mitad y alguien tiene que perseguirlos. El sistema los pide y los recuerda solo.\n\n¿Os va bien una llamada de 15 minutos esta semana o la que viene y os enseño cómo quedaría en vuestro despacho?\n▶ ${v}` + PIE,
+  4: (n, v) => `Hola${n ? " " + n : ""},\n\nEste es mi último correo, prometido.\n\n${HUECO}\n\nSi algún día las consultas o el papeleo os comen la semana, contestadme aquí y lo miramos. El vídeo sigue en el mismo sitio:\n▶ ${v}\n\nMucha suerte` + PIE,
+};
+const nombrePila = l => String(ex(l).contacto || "").split(/\s+y\s+/).map(x => x.trim().split(" ")[0]).filter(Boolean).join(" y ");
+const correoDe = l => { const c = (S.correos || {})[l.ID]; return c && c.paso === pasoEmail(l) + 1 ? c : {}; };
+function textoEmail(l){ const c = correoDe(l), cod = codigoVideo(l); return c.texto || PLANTILLAS[pasoEmail(l) + 1](nombrePila(l), cod ? "https://axia.company/v/" + cod + "/" : "‹enlace de su vídeo›"); }
+const buscarEn = q => "https://www.google.com/search?q=" + encodeURIComponent(q);
+function bloqueCorreo(l){
+  if (!enSecuencia(l) || toca(l).tipo !== "email") return "";
+  const n = pasoEmail(l) + 1, c = correoDe(l), web = String(l["Web actual"] || "");
+  const enlace = (u, t) => `<a class="btn sec sm" href="${esc(u)}" target="_blank" rel="noopener">${t}</a>`;
+  return `<div class="sec"><h4>Email ${n} · antes de enviar</h4>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">${web ? enlace(/^http/.test(web) ? web : "https://" + web, "Su web ↗") : ""}${enlace(buscarEn(l.Negocio + " instagram"), "Instagram ↗")}${enlace(buscarEn(l.Negocio + " linkedin"), "LinkedIn ↗")}${enlace(buscarEn(l.Negocio + " " + (l.Zona || "") + " reseñas"), "Reseñas ↗")}</div>
+    <textarea class="inp" id="mcom" rows="4" placeholder="Qué has visto en su web o sus redes, o qué quieres que diga" oninput="dirty=true">${esc(c.comentario || "")}</textarea>
+    <div style="margin-top:8px"><button class="btn pri sm" onclick="guardarComentario('${l.ID}')">Guardar comentario</button></div>
+    <div style="display:flex;align-items:center;gap:8px;margin:14px 0 6px"><span class="chip ${c.texto ? "ok" : "warn"}">${c.texto ? "Redactado · revísalo" : "Plantilla"}</span></div>
+    <div style="white-space:pre-wrap;font-size:13px;line-height:1.5;border:1px solid rgba(127,127,127,.25);border-radius:10px;padding:12px">${esc(textoEmail(l))}</div>
+    <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn sec sm" onclick="copiarEmail('${l.ID}')">Copiar email</button>${emailDe(l) ? enlace(n === 1 ? gmailNuevo(l) : gmailBuscar(l), n === 1 ? "Escribir en Gmail" : "Abrir el hilo en Gmail") : ""}</div>
+  </div>`;
+}
+function guardarComentario(id){
+  const l = S.rows.find(x => x.ID === id), comentario = $("#mcom").value.trim();
+  dirty = false; guardar(id, {}, null, "Comentario guardado", { paso:pasoEmail(l) + 1, comentario });
+}
+function copiarEmail(id){
+  const t = textoEmail(S.rows.find(x => x.ID === id));
+  navigator.clipboard.writeText(t).then(() => toast("Email copiado"), () => toast("No se ha podido copiar"));
+}
+
 function tarjetaEmail(l, futuro){
   const e = ex(l), t = toca(l), p = pasoEmail(l);
   const dots = SECUENCIA.map(s => `<i class="${s.n <= p ? "on" : s.n === p + 1 && t.tipo === "email" ? "next" : ""}" title="${esc(s.que)}"></i>`).join("");
@@ -605,14 +640,14 @@ function tarjetaEmail(l, futuro){
     <div class="mtop"><div class="mid"><div class="t" onclick="openDrawer('${l.ID}')">${esc(l.Negocio)}</div>
       <div class="s">${esc([e.contacto && e.contacto + (e.cargo ? " · " + e.cargo : ""), emailDe(l)].filter(Boolean).join(" · "))}</div></div>
       <div class="seq" title="Email ${p} de 4">${dots}</div></div>
-    <div class="mchips"><span class="chip ${t.tipo === "conversa" ? "ok" : "dark"}">${esc(t.txt)}</span>${futuro ? `<span class="chip warn">Toca ${fmtDia(nextDate(l)).toLowerCase()}</span>` : ""}${nextDate(l) && nextDate(l) < S.hoy ? `<span class="chip warn">Tocaba ${fmtDia(nextDate(l)).toLowerCase()}</span>` : ""}
+    <div class="mchips"><span class="chip ${t.tipo === "conversa" ? "ok" : "dark"}">${esc(t.txt)}</span>${correoDe(l).comentario ? '<span class="chip ok">Comentado</span>' : ""}${futuro ? `<span class="chip warn">Toca ${fmtDia(nextDate(l)).toLowerCase()}</span>` : ""}${nextDate(l) && nextDate(l) < S.hoy ? `<span class="chip warn">Tocaba ${fmtDia(nextDate(l)).toLowerCase()}</span>` : ""}
       ${vioVideo(l) ? '<span class="chip ok">Vio el vídeo</span>' : ""}${e.loom ? `<a class="chip" href="${esc(e.loom)}" target="_blank" rel="noopener">Su vídeo ↗</a>` : ""}</div>
     <div class="macts">
       <a class="btn sec sm" href="${p || t.tipo === "conversa" ? gmailBuscar(l) : gmailNuevo(l)}" target="_blank" rel="noopener">${svg(ICON.email, 14)}${p || t.tipo === "conversa" ? "Ver en Gmail" : "Escribir en Gmail"}</a>
       ${t.tipo === "email" ? `<button class="btn pri sm" onclick="emailEnviado('${l.ID}')">Email ${t.n} enviado</button>` : ""}
       ${p && !vioVideo(l) ? `<button class="btn sec sm" onclick="marcarVisto('${l.ID}')">Vio el vídeo</button>` : ""}
       ${p ? `<button class="btn sec sm" onclick="haRespondido('${l.ID}')">Ha respondido</button>` : ""}
-      <button class="btn ghost sm" onclick="openDrawer('${l.ID}')">Ficha</button>
+      <button class="btn sec sm" onclick="openDrawer('${l.ID}')">Comentar y ver email</button>
     </div></div>`;
 }
 function vEmails(){
@@ -880,6 +915,7 @@ function renderDrawer(){
       </div>
     </div>
     <div class="db">
+      ${bloqueCorreo(l)}
       <div class="sec"><h4>Próxima acción</h4>
         ${!nd && abierto(l) ? '<div class="alert">Este despacho no tiene siguiente paso. Ponle uno para que no se enfríe.</div>' : nd && nd < S.hoy ? `<div class="alert">Vencida desde ${fmtDia(nd).toLowerCase()}</div>` : ""}
         <div class="next"><select class="inp" id="nxt" style="flex:0 0 130px">${["Email","Reunión","Seguimiento","Enviar propuesta","Llamar","WhatsApp"].map(o => `<option ${String(l["Próxima acción"] || "").startsWith(o) ? "selected" : ""}>${o}</option>`).join("")}</select>
