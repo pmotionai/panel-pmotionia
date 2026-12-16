@@ -511,7 +511,7 @@ function vHoy(){
   const fecha = new Intl.DateTimeFormat("es-ES",{weekday:"long",day:"numeric",month:"long"}).format(new Date(S.hoy + "T12:00"));
   const ev = S.agenda.filter(e => String(e.inicio).slice(0, 10) === S.hoy);
   const fila = l => `<div class="row" onclick="openDrawer('${l.ID}')"><span class="stage" style="--c:${etapaDe(l).c}"><i></i></span><div class="mid"><div class="t">${esc(l.Negocio)}</div><div class="s">${esc(l["Próxima acción"] || ex(l).contacto || l.Zona || "")}</div></div>${nextChip(l)}</div>`;
-  // Emails de hoy: los nuevos (email 1) y los reenvíos que tocan según la norma (días 0-3-8-16, martes a jueves)
+  // Emails de hoy: los nuevos (email 1) y los reenvíos que tocan según la norma (días 0-2-8-16, martes a jueves)
   const cola = colaEmails(), nuevos = cola.filter(l => !pasoEmail(l)), otraVez = cola.filter(l => pasoEmail(l));
   const prox = esperando().filter(l => toca(l).tipo === "email"), sigDia = prox.length ? nextDate(prox[0]) : "", sig = prox.filter(l => nextDate(l) === sigDia);
   const filaMail = l => `<div class="row" onclick="openDrawer('${l.ID}')"><div class="mid"><div class="t">${esc(l.Negocio)}</div><div class="s">${esc([ex(l).contacto, emailDe(l)].filter(Boolean).join(" · "))}</div></div>${correoDe(l).comentario ? '<span class="chip ok">Comentado</span>' : ""}<span class="chip ${toca(l).tipo === "conversa" ? "ok" : "dark"}">${toca(l).tipo === "conversa" ? "Contestar" : "Email " + toca(l).n}</span></div>`;
@@ -545,7 +545,7 @@ function vHoy(){
 // Secuencia: email 1 con su vídeo el día 0 y seguimientos los días 3, 8 y 16. Cada paso se apunta en el historial como «email · email N enviado».
 const SECUENCIA = [
   { n:1, dia:0, que:"Email 1 · con su vídeo" },
-  { n:2, dia:3, que:"Seguimiento · atención al cliente" },
+  { n:2, dia:2, que:"Seguimiento · atención al cliente" },
   { n:3, dia:8, que:"Seguimiento · gestión interna" },
   { n:4, dia:16, que:"Último · cierre" },
 ];
@@ -562,12 +562,12 @@ function emailsDe(d){ let n = 0; S.rows.forEach(l => historial(l).forEach(e => {
 function emailsEntre(a, b){ let n = 0; S.rows.forEach(l => historial(l).forEach(e => { if (e.d >= a && e.d <= b && /email \d enviado/i.test(e.t)) n++; })); return n; }
 const gmailBuscar = l => gm("", "#search/" + encodeURIComponent(emailDe(l)));
 const gmailNuevo = l => gm("view=cm&fs=1&to=" + encodeURIComponent(emailDe(l)));
-// Norma 15/12/2026: solo martes-jueves a las 9:30, sin enviar del 24/12 al 1/01 ni el 6/01; email N a los días 0-3-8-16 del primero y mínimo 3 días después del anterior
+// Norma 15/12/2026: solo martes-jueves a las 9:30, sin enviar del 24/12 al 1/01 ni el 6/01; email N a los días 0-2-8-16 del primero y mínimo 2 días después del anterior
 function envioValido(d){ const wd = d.getDay(), md = d.toISOString().slice(5, 10); return wd >= 2 && wd <= 4 && !(md >= "12-24" && md <= "12-31") && md !== "01-01" && md !== "01-06"; }
 function proximoEnvio(l, n){
   const e1 = historial(l).filter(e => /email 1 enviado/i.test(e.t) && e.d).map(e => e.d).sort()[0] || S.hoy;
   const a = new Date(e1 + "T12:00"); a.setDate(a.getDate() + SECUENCIA[n - 1].dia);
-  const b = new Date(S.hoy + "T12:00"); b.setDate(b.getDate() + 3);
+  const b = new Date(S.hoy + "T12:00"); b.setDate(b.getDate() + 2);
   const d = a > b ? a : b;
   for (let i = 0; i < 60 && !envioValido(d); i++) d.setDate(d.getDate() + 1);
   return d.toISOString().slice(0, 10) + " 09:30";
