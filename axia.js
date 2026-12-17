@@ -99,8 +99,10 @@ async function enviados(id, q){
   try { return { enviados:r.valor ? JSON.parse(r.valor) : {} }; } catch (e) { return { enviados:{} }; }
 }
 
-async function datos(q, fresh){
-  const [rows, ex, vis, cor] = await Promise.all([crm.leads(fresh), extras(fresh), q === "Pau" ? visitas(fresh).catch(() => ({})) : {}, q === "Pau" ? correos(true).catch(() => ({})) : {}]);
+// tras guardar (17/12): solo se vuelve a leer la hoja de leads; extras y correos ya están al día en la caché porque los acabamos de escribir,
+// y las visitas no cambian al guardar. Antes cada guardado hacía 4 lecturas más a la hoja de Google (lentas) y el botón tardaba varios segundos.
+async function datos(q, fresh, trasGuardar){
+  const [rows, ex, vis, cor] = await Promise.all([crm.leads(fresh), extras(fresh && !trasGuardar), q === "Pau" ? visitas(fresh && !trasGuardar).catch(() => ({})) : {}, q === "Pau" ? correos(!trasGuardar).catch(() => ({})) : {}]);
   // gmail: la cuenta de Google de Axia (variable AXIA_GMAIL en Render), para abrir los enlaces de Gmail en esa cuenta; solo para Pau
   return { rows:crm.deQuien(rows, q), extras:ex, visitas:vis, correos:cor, hoy:hoyMadrid(), quien:q, gmail:q === "Pau" ? (E.AXIA_GMAIL || "") : "" };
 }
@@ -115,7 +117,7 @@ async function guardar(b, q){
   } else if (Object.keys(set).length) await hoja({ action:"update", sheet:"leads", find:{ ID:id }, set });
   if (b.extra) await guardarExtra(id, b.extra);
   await guardarCorreo(id, b.correo, /email \d enviado/i.test(set.Notas || ""));
-  return datos(q, true);
+  return datos(q, true, true);
 }
 async function nuevo(b, q){
   if (q !== "Pau") throw new Error("Solo Pau crea fichas");
