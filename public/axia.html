@@ -752,7 +752,15 @@ function elegirTipo(id, tipo){
 function pedirEnvio(id, si){
   const l = S.rows.find(x => x.ID === id), com = $("#mcom"), correo = { paso:pasoEmail(l) + 1, orden:si };
   if (com && dirty) correo.comentario = com.value.trim();
-  dirty = false; guardar(id, {}, null, si ? "Apuntado: lo envío yo" : "Envío cancelado", correo);
+  dirty = false;
+  // 19/12: se ve al momento (antes esperaba a 2-3 viajes a la hoja de Google); se guarda por detrás y, si falla, se deshace
+  const antes = (S.correos || {})[id], cur = antes && antes.paso === correo.paso ? { ...antes } : { paso:correo.paso };
+  if (correo.comentario !== undefined) cur.comentario = correo.comentario;
+  if (si) cur.orden = S.hoy + " ahora"; else delete cur.orden;
+  S.correos = { ...(S.correos || {}), [id]:cur }; render(); if (S.open === id) renderDrawer();
+  toast(si ? "Apuntado: lo envío yo" : "Envío cancelado");
+  api("guardar", { id, set:{}, extra:null, correo }).then(d => { setData(d); render(); if (S.open === id) renderDrawer(); })
+    .catch(e => { S.correos = { ...S.correos, [id]:antes }; if (!antes) delete S.correos[id]; render(); if (S.open === id) renderDrawer(); if (e.message !== "PIN") toast("No se ha guardado: " + e.message); });
 }
 function copiarEmail(id){
   const t = textoEmail(S.rows.find(x => x.ID === id));

@@ -117,7 +117,8 @@ async function guardar(b, q){
   } else if (Object.keys(set).length) await hoja({ action:"update", sheet:"leads", find:{ ID:id }, set });
   if (b.extra) await guardarExtra(id, b.extra);
   await guardarCorreo(id, b.correo, /email \d enviado/i.test(set.Notas || ""));
-  return datos(q, true, true);
+  // 19/12: si no ha cambiado nada de la hoja de leads (p. ej. «Enviar email N» o un comentario), no se vuelve a leer: era otra llamada lenta a Google
+  return datos(q, Object.keys(set).length > 0, true);
 }
 async function nuevo(b, q){
   if (q !== "Pau") throw new Error("Solo Pau crea fichas");
