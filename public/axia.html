@@ -652,7 +652,8 @@ const codigoVideo = l => { const m = String(l.Notas || "").match(/axia\.company\
 const visitasDe = l => (S.visitas || {})[codigoVideo(l)] || null;
 const vioVideo = l => !!ex(l).visto || !!visitasDe(l) || historial(l).some(e => /vio el v[ií]deo/i.test(e.t));
 const respondio = l => historial(l).some(e => /ha respondido/i.test(e.t));
-const enSecuencia = l => abierto(l) && ["nuevo","contactado"].includes(etapaDe(l).k) && pasoEmail(l) > 0;
+// 19/12: los que se pasan a llamadas (POR LLAMAR, VOLVER A LLAMAR, CON FECHA) salen de la secuencia de emails
+const enSecuencia = l => abierto(l) && ["nuevo","contactado"].includes(etapaDe(l).k) && pasoEmail(l) > 0 && !["POR LLAMAR","VOLVER A LLAMAR","CON FECHA","NUEVO"].includes(String(l.Estado || "").toUpperCase());
 const emailDe = l => String(ex(l).email || "").trim();
 function emailsDe(d){ let n = 0; S.rows.forEach(l => historial(l).forEach(e => { if (e.d === d && /email \d enviado/i.test(e.t)) n++; })); return n; }
 function emailsEntre(a, b){ let n = 0; S.rows.forEach(l => historial(l).forEach(e => { if (e.d >= a && e.d <= b && /email \d enviado/i.test(e.t)) n++; })); return n; }
