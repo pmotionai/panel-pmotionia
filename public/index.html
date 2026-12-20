@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>PmotionIA CRM</title>
+<title>Axia · Panel</title>
 <meta name="theme-color" content="#ffffff">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=Geist+Mono:wght@500;600&display=swap">
 <style>
-/* CRM PmotionIA · diseño: blanco, tinta negra y verde solo en lo accionable.
+/* CRM Axia · diseño: blanco, tinta negra y verde solo en lo accionable.
    Escritorio: menú a la izquierda · contenido · tareas fijas a la derecha. Móvil: barra inferior con 5 pestañas. */
 :root{--bg:#fff;--ink:#0a0a0a;--ink2:#525252;--mute:#a1a1a1;--line:#ededed;--soft:#f7f7f7;--soft2:#f1f1f1;
 --green:#16a34a;--green-d:#0f7a37;--green-soft:#e9f8ef;--red:#dc2626;--amber:#b45309;
@@ -316,11 +316,11 @@ dl.datos dt{color:var(--mute);font-size:13px}dl.datos dd{margin:0;overflow-wrap:
   <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></symbol>
 </svg>
 <div id="hola" hidden><div class="logo">P</div><div class="l1" id="holaTxt"></div><div class="l2" id="holaSub"></div></div>
-<div id="pin"><div class="c"><div class="logo">P</div><h1 style="font-size:24px;font-weight:700">PmotionIA</h1><p class="mute" style="margin:0" id="pinTxt">Introduce tu PIN</p><input id="pinin" class="in" type="password" inputmode="numeric" autocomplete="current-password" placeholder="••••"><button class="btn g" id="pinok" style="width:100%">Entrar</button><p class="sm" id="pinerr" style="color:var(--red);margin:0"></p></div></div>
+<div id="pin"><div class="c"><div class="logo">A</div><h1 style="font-size:24px;font-weight:700">Axia</h1><p class="mute" style="margin:0" id="pinTxt">Introduce tu PIN</p><input id="pinin" class="in" type="password" inputmode="numeric" autocomplete="current-password" placeholder="••••"><button class="btn g" id="pinok" style="width:100%">Entrar</button><p class="sm" id="pinerr" style="color:var(--red);margin:0"></p></div></div>
 
 <div id="app">
   <aside class="nav">
-    <div class="marca"><span class="logo">P</span>PmotionIA</div>
+    <div class="marca"><span class="logo">A</span>Axia</div>
     <button class="navb on" data-v="hoy"><svg class="i"><use href="#i-hoy"/></svg>Hoy</button>
     <button class="navb" data-v="clientes"><svg class="i"><use href="#i-cli"/></svg>Clientes<span class="cnt" id="cntCli"></span></button>
     <button class="navb mtareas" data-v="tareas"><svg class="i"><use href="#i-tar"/></svg>Tareas de hoy<span class="cnt" id="cntTar"></span></button>
@@ -735,7 +735,7 @@ function guionTaller(l,dias){return[
   "- **«No tengo tiempo»** → «Por eso: lo montamos nosotros, a ti te pido 30 minutos.»",
   "- **«No me interesa»** → «Sin problema, gracias por el rato.» Apunta el motivo y quién lo dijo.",
   "## Reglas",
-  "- Nunca digas «PmotionIA» ni hables como empresa («somos», «nuestra empresa»): eres "+YO+(YO=="Pau"?", de Vilassar de Mar":"")+", en primera persona.",
+  "- Nunca digas «Axia» ni hables como empresa («somos», «nuestra empresa»): eres "+YO+(YO=="Pau"?", de Vilassar de Mar":"")+", en primera persona.",
   "- Nada de «IA», «agente», «automatización» ni «software»: di «avisos por WhatsApp» o «seguimiento».",
   "- Nunca mientas. Vende el resultado con SUS números."]}
 /* Guion de reformas (aprobado por Pau el 20/11/2026): sistemas a medida en dos partes, clientes y gestión interna. Sin precios (repo público). */
@@ -749,7 +749,7 @@ function guionReformas(l,dias){var N=l.Negocio,d=dueno(l),w=d?d.nom.split(/ y |,
   d?"> «Buenos días, ¿hablo con **"+pila+"**?» *("+(d.seguro?"nombre confirmado del dueño o dueña":"probable: lo nombran en las reseñas; si no es él, «¿con quién hablo de presupuestos?»")+")*":"> «Buenos días, ¿hablo con **"+N+"**? … Soy **"+YO+"**. ¿Con quién hablo?» *(No sabemos el nombre del dueño: pregúntalo y apúntalo.)*",
   "Si no es quien decide: «¿Me pasas con quien hace los presupuestos?» · Si no está o está en obra: «¿A qué hora le pillo mejor, y cómo se llama?»",
   "**Si te preguntan «¿de parte de quién?» o «¿de qué se trata?»** → «De parte de "+YO+". Es por los presupuestos y la gestión de las obras: cómo quitaros horas de teléfono y de Excel. Es un minuto.»",
-  "**Si insisten «¿de qué empresa eres?, ¿qué vendes?»** → «Soy "+YO+(YO=="Pau"?", de Vilassar de Mar":"")+". Trabajo con gente de reformas: les monto un sistema a su medida para que no estén todo el día al teléfono ni con Excels. Por eso quería hablar con quien lleva los presupuestos.» *(Nunca digas PmotionIA ni hables como empresa («somos», «nuestra empresa»): habla en primera persona, «yo monto». Nunca mientas.)*",
+  "**Si insisten «¿de qué empresa eres?, ¿qué vendes?»** → «Soy "+YO+(YO=="Pau"?", de Vilassar de Mar":"")+". Trabajo con gente de reformas: les monto un sistema a su medida para que no estén todo el día al teléfono ni con Excels. Por eso quería hablar con quien lleva los presupuestos.» *(Nunca digas Axia ni hables como empresa («somos», «nuestra empresa»): habla en primera persona, «yo monto». Nunca mientas.)*",
   "## 2 · El resultado primero (≈20 s)",
   "> «"+(pila||"[Nombre]")+", monto sistemas para empresas de reformas para que **dejéis de estar al teléfono con los clientes todo el día** y **de llevar los presupuestos, las obras y los números en Excel**. Una pregunta: **¿sabes cuánto ganaste en tu última obra?**»",
   "*(Casi nadie lo sabe sin abrir el Excel. Si dice que sí, pregunta: «¿Y cuánto tardas en sacarlo?»)*",
@@ -788,7 +788,7 @@ function guionReformas(l,dias){var N=l.Negocio,d=dueno(l),w=d?d.nom.split(/ y |,
   "- **«Mándame info»** → «Claro, ¿a qué WhatsApp? Pero en 15 minutos lo ves con tu empresa. ¿"+dias[0]+" o "+dias[1]+"?»",
   "- **«No me interesa»** → «Sin problema, gracias por el rato.» Apunta el motivo.",
   "## Reglas",
-  "- **Nunca digas «PmotionIA» ni «somos una empresa», «nuestra empresa», «nuestro equipo»**: les tira para atrás. Eres "+YO+(YO=="Pau"?", de Vilassar de Mar":"")+", y hablas en primera persona («yo te lo monto»).",
+  "- **Nunca digas «Axia» ni «somos una empresa», «nuestra empresa», «nuestro equipo»**: les tira para atrás. Eres "+YO+(YO=="Pau"?", de Vilassar de Mar":"")+", y hablas en primera persona («yo te lo monto»).",
   "- Nada de «IA», «agente», «automatización» ni «software»: di «sistema», «aviso por WhatsApp», «presupuesto», «panel».",
   "- Vende el resultado con SUS números; nunca mientas ni te hagas pasar por cliente.",
   "- Apunta al acabar: quién cogió (nombre y cargo), llamadas al día, presupuestos a la semana y cuántos salen, y cómo lleva la gestión (Excel, papel, programa)."]}
@@ -1051,7 +1051,7 @@ function pintarRedes(){var d=REDES&&REDES.datos;if(!d){$("#redes").innerHTML='<d
   var max=Math.max.apply(null,d.reels.map(function(r){return Math.max((r.ig&&r.ig.vis||0),(r.tt&&r.tt.vis||0))}).concat([1]));
   var mejor=d.reels.slice().sort(function(a,b){return(((b.ig&&b.ig.vis||0))+((b.tt&&b.tt.vis||0)))-(((a.ig&&a.ig.vis||0))+((a.tt&&a.tt.vis||0)))})[0];
   var K=function(nom,o){return'<div class="red"><h3>'+nom+'</h3><div class="nums">'+o.map(function(x){return'<div><b>'+fmt(x[1])+'</b><span>'+x[0]+'</span></div>'}).join("")+'</div></div>'};
-  var html='<div class="redes-k">'+K("Instagram · @pmotionia",[["Reels",ig.reels],["Visualizaciones",ig.vis],["Alcance",ig.alcance],["Interacciones",ig.interacciones]])+K("TikTok · @pmotionia",[["Seguidores",tt.seguidores],["Visualizaciones",tt.vis],["Visitas al perfil",tt.perfil],["Interacciones",tt.interacciones]])+'</div>';
+  var html='<div class="redes-k">'+K("Instagram",[["Reels",ig.reels],["Visualizaciones",ig.vis],["Alcance",ig.alcance],["Interacciones",ig.interacciones]])+K("TikTok",[["Seguidores",tt.seguidores],["Visualizaciones",tt.vis],["Visitas al perfil",tt.perfil],["Interacciones",tt.interacciones]])+'</div>';
   html+='<p class="titulo">Cada reel <span class="mute sm">ordenados por fecha</span></p><div class="reels">'+d.reels.map(function(r){var tot=((r.ig&&r.ig.vis||0))+((r.tt&&r.tt.vis||0)),img=(r.tt&&r.tt.img)||(r.ig&&r.ig.img)||"";
     var fila=function(n,s,l){if(!s)return"";if(s.pendiente)return'<span class="n">'+n+'</span><span class="v mute">Publicado · estadísticas en camino</span><span></span>';return'<span class="n">'+n+'</span><span class="v"><span title="Visualizaciones">▶ '+fmt(s.vis)+'</span><span title="Me gusta">♥ '+fmt(s.likes)+'</span><span title="Comentarios">💬 '+fmt(s.com)+'</span>'+(s.comp?'<span title="Compartidos">↗ '+fmt(s.comp)+'</span>':'')+'</span><span class="bar"><i style="width:'+Math.round(100*s.vis/max)+'%"></i></span>'};
     return'<div class="reel"><div class="img" style="background-image:url(\''+esc(img)+'\')">'+(r===mejor?'<span class="top v">El mejor</span>':((r.ig&&r.ig.pendiente||!r.ig)&&(r.tt&&r.tt.pendiente||!r.tt))?'<span class="top v">Nuevo</span>':'<span class="top">'+fmt(tot)+' vis.</span>')+'</div><div class="b"><span class="f">'+esc(r.fecha.slice(8,10)+"/"+r.fecha.slice(5,7)+(r.hora?" · "+r.hora:""))+'</span><span class="t">'+esc(r.titulo)+'</span><div class="st">'+fila("Instagram",r.ig)+fila("TikTok",r.tt)+'</div><div class="lk">'+(r.ig&&r.ig.url?'<a class="btn sm" target="_blank" rel="noopener" href="'+esc(r.ig.url)+'">Instagram</a>':'')+(r.tt&&r.tt.url?'<a class="btn sm" target="_blank" rel="noopener" href="'+esc(r.tt.url)+'">TikTok</a>':'')+'</div></div></div>'}).join("")+'</div>';

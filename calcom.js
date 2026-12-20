@@ -13,7 +13,7 @@ function handle(req, res, send){
     let b; try { b = JSON.parse(raw); } catch (e) { return send(res, 400, { error:"json" }); }
     const ev = b.triggerEvent, p = b.payload || {}, quien = (p.attendees || [])[0] || {};
     const negocio = (p.responses && (p.responses.negocio?.value || p.responses.notes?.value)) || "";
-    const textos = { BOOKING_CREATED:"Reunión PmotionIA", BOOKING_RESCHEDULED:"Reunión movida", BOOKING_CANCELLED:"Reunión cancelada" };
+    const textos = { BOOKING_CREATED:"Reunión Axia", BOOKING_RESCHEDULED:"Reunión movida", BOOKING_CANCELLED:"Reunión cancelada" };
     if (!textos[ev] || !p.startTime) return send(res, 200, { ok:true, ignorado:ev });
     const content = textos[ev] + " con " + (quien.name || "alguien") + (negocio ? " (" + negocio + ")" : "") + " · " + fecha(p.startTime) + (quien.email ? " · " + quien.email : "");
     try {

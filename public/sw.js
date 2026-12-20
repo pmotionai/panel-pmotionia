@@ -1,10 +1,10 @@
-// Service worker del panel PmotionIA: permite instalarlo como app y muestra los avisos push.
-const CACHE = "pmotionia-v17";
+// Service worker del panel Axia: permite instalarlo como app y muestra los avisos push.
+const CACHE = "axia-v18";
 self.addEventListener("push", e => {
   e.waitUntil(self.registration.pushManager.getSubscription().then(sub =>
     fetch("/pushmsg", { method:"POST", headers:{ "Content-Type":"application/json" }, body:JSON.stringify({ endpoint: sub && sub.endpoint }) })
-      .then(r => r.json()).catch(() => ({ title:"PmotionIA", body:"Hay novedades en el panel.", url:"/" }))
-  ).then(m => self.registration.showNotification(m.title || "PmotionIA", { body:m.body, icon:"/icon-192.png", badge:"/icon-192.png", tag:"pmotionia", renotify:true, data:{ url:m.url || "/" } })));
+      .then(r => r.json()).catch(() => ({ title:"Axia", body:"Hay novedades en el panel.", url:"/" }))
+  ).then(m => self.registration.showNotification(m.title || "Axia", { body:m.body, icon:"/icon-192.png", badge:"/icon-192.png", tag:"axia", renotify:true, data:{ url:m.url || "/" } })));
 });
 self.addEventListener("notificationclick", e => {
   e.notification.close();

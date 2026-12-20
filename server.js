@@ -1,4 +1,4 @@
-// Panel PmotionIA: feed de actividad de Claude, órdenes de Pau, leads y tareas. Avisos push al móvil (Web Push, sin librerías).
+// Panel Axia: feed de actividad de Claude, órdenes de Pau, leads y tareas. Avisos push al móvil (Web Push, sin librerías).
 // Los datos viven en memoria: si el servidor gratuito se duerme, el móvil devuelve su copia de órdenes y Claude vuelve a cargar el resto.
 const http = require("http"), https = require("https"), fs = require("fs"), path = require("path"), crypto = require("crypto");
 const PORT = process.env.PORT || 10003;
@@ -21,7 +21,7 @@ if (VPUB && VPRIV){
 const subs = new Map();   // endpoint → { sub, msg }
 function vapidJWT(aud){
   const h = Buffer.from(JSON.stringify({ typ:"JWT", alg:"ES256" })).toString("base64url");
-  const p = Buffer.from(JSON.stringify({ aud, exp:Math.floor(now()/1000) + 12*3600, sub:"mailto:contacto@pmotionia.com" })).toString("base64url");
+  const p = Buffer.from(JSON.stringify({ aud, exp:Math.floor(now()/1000) + 12*3600, sub:"mailto:contacto@axia.company" })).toString("base64url");
   return `${h}.${p}.` + crypto.sign("sha256", Buffer.from(h + "." + p), { key:vKey, dsaEncoding:"ieee-p1363" }).toString("base64url");
 }
 function push(endpoint){
@@ -85,11 +85,11 @@ http.createServer((req, res) => {
       if (P === "/api/set"){
         if (!COLS.includes(b.col) || !safeId(b.id) || typeof b.data !== "object") return send(res, 400, { error:"args" });
         DB[b.col][safeId(b.id)] = { ...(b.merge ? DB[b.col][safeId(b.id)] : {}), ...b.data };
-        if (b.col === "actividad" && b.push) notify({ title:"PmotionIA", body:String(b.data.texto || "").slice(0, 180), url:"/" });
+        if (b.col === "actividad" && b.push) notify({ title:"Axia", body:String(b.data.texto || "").slice(0, 180), url:"/" });
         return send(res, 200, { ok:true });
       }
       if (P === "/api/del"){ if (COLS.includes(b.col)) delete DB[b.col][safeId(b.id)]; return send(res, 200, { ok:true }); }
-      if (P === "/api/notify"){ notify({ title:String(b.title || "PmotionIA").slice(0, 60), body:String(b.body || "").slice(0, 180), url:"/" }); return send(res, 200, { ok:true, subs:subs.size }); }
+      if (P === "/api/notify"){ notify({ title:String(b.title || "Axia").slice(0, 60), body:String(b.body || "").slice(0, 180), url:"/" }); return send(res, 200, { ok:true, subs:subs.size }); }
       if (P === "/api/subscribe"){
         if (!b.sub || !/^https:\/\//.test(b.sub.endpoint || "")) return send(res, 400, { error:"sub" });
         const old = subs.get(b.sub.endpoint); subs.set(b.sub.endpoint, { sub:b.sub, msg:old ? old.msg : null });
@@ -103,7 +103,7 @@ http.createServer((req, res) => {
   // el service worker pide el texto del aviso (el push llega vacío)
   if (P === "/pushmsg" && POST) return readBody(req, b => {
     const s = b && subs.get(b.endpoint);
-    const m = (s && s.msg) || { title:"PmotionIA", body:"Hay novedades en el panel.", url:"/" };
+    const m = (s && s.msg) || { title:"Axia", body:"Hay novedades en el panel.", url:"/" };
     if (s) s.msg = null;
     send(res, 200, m);
   });
@@ -111,7 +111,7 @@ http.createServer((req, res) => {
   if (!file.startsWith(PUB)) return send(res, 403, "no", "text/plain");
   const TYPES = { ".svg":"image/svg+xml", ".css":"text/css; charset=utf-8", ".html":"text/html; charset=utf-8", ".js":"text/javascript; charset=utf-8", ".webmanifest":"application/manifest+json", ".png":"image/png" };
   fs.readFile(file, (e, d) => e ? send(res, 404, "No encontrado", "text/plain") : send(res, 200, d, TYPES[path.extname(file)] || "application/octet-stream"));
-}).listen(PORT, () => console.log("Panel PmotionIA en :" + PORT + (vKey ? " · push activado" : " · push sin claves") + (PIN ? "" : " · SIN PIN")));
+}).listen(PORT, () => console.log("Panel Axia en :" + PORT + (vKey ? " · push activado" : " · push sin claves") + (PIN ? "" : " · SIN PIN")));
 
 // Render gratis se duerme a los 15 min sin visitas: de 7:00 a 23:00 (Madrid) se visita a sí mismo cada 10 min
 if (process.env.RENDER_EXTERNAL_URL) setInterval(() => {

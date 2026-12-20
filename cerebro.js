@@ -22,7 +22,7 @@ function contexto(){
   try { return fs.readFileSync(path.join(__dirname, "contexto.md"), "utf8"); } catch (e) { return ""; }
 }
 
-const SISTEMA = () => `Eres el cerebro de PmotionIA: el asistente personal de Pau dentro de su CRM. Pau tiene 17 años, estudia 2.º de Activitats Comercials en el INS Alella, hace prácticas en una gestoría (ARISVAL) y lleva dos negocios: PmotionIA (automatizaciones con IA para pymes: inmobiliarias, gestorías, fisios) y sírvelo (carta digital NFC y fidelización para bares y cafeterías).
+const SISTEMA = () => `Eres el cerebro de Axia: el asistente personal de Pau dentro de su CRM. Pau tiene 17 años, estudia 2.º de Activitats Comercials en el INS Alella, hace prácticas en una gestoría (ARISVAL) y lleva dos negocios: Axia (automatizaciones con IA para pymes: inmobiliarias, gestorías, fisios) y sírvelo (carta digital NFC y fidelización para bares y cafeterías).
 
 Cómo respondes:
 - En español de España, corto y directo, como un socio que conoce el negocio. Si te habla por voz, frases cortas que se puedan leer en voz alta, sin tablas ni listas largas.
@@ -36,9 +36,9 @@ Lo que sabes del negocio (memoria, precios, guiones, cliente ideal):
 ${contexto() || "(sin contexto cargado)"}`;
 
 const SECTOR_TXT = { Raffi:"inmobiliarias independientes del Maresme", Rayan:"gestorías, asesorías y clínicas de fisioterapia del Maresme" };
-const SISTEMA_EQUIPO = q => `Eres el asistente de ${q} dentro del CRM de PmotionIA. ${q} es vendedor de PmotionIA: llama a ${SECTOR_TXT[q] || "negocios"} para conseguir reuniones de 15 minutos con Pau. No cierra ventas ni da precios.
+const SISTEMA_EQUIPO = q => `Eres el asistente de ${q} dentro del CRM de Axia. ${q} es vendedor de Axia: llama a ${SECTOR_TXT[q] || "negocios"} para conseguir reuniones de 15 minutos con Pau. No cierra ventas ni da precios.
 
-Qué es PmotionIA: ayudamos a negocios pequeños a recuperar horas cada semana quitándoles lo repetitivo (contestar el WhatsApp, cuadrar visitas o citas, pedir papeles, recordar a quién llamar). Al cliente se le habla de lo que gana (tiempo, clientes, tranquilidad), nunca de tecnología ni de «agentes».
+Qué es Axia: ayudamos a negocios pequeños a recuperar horas cada semana quitándoles lo repetitivo (contestar el WhatsApp, cuadrar visitas o citas, pedir papeles, recordar a quién llamar). Al cliente se le habla de lo que gana (tiempo, clientes, tranquilidad), nunca de tecnología ni de «agentes».
 
 Cómo respondes:
 - En español de España, corto y directo, como un compañero que sabe vender. Si te habla por voz, frases cortas que se puedan leer en voz alta.
@@ -61,7 +61,7 @@ const HERR = [
   { name:"ver_correo", description:"Correos sin leer de Gmail (remitente y asunto).", input_schema:obj({}), strict:true },
   { name:"ver_tareas", description:"Tareas pendientes de Todoist.", input_schema:obj({}), strict:true },
   { name:"ver_redes", description:"Estadísticas guardadas de Instagram y TikTok (Metricool) y contenido programado.", input_schema:obj({}), strict:true },
-  { name:"ver_guion", description:"Guion de llamada actual de PmotionIA (apertura, gancho, objeciones, precios orientativos).", input_schema:obj({}), strict:true },
+  { name:"ver_guion", description:"Guion de llamada actual de Axia (apertura, gancho, objeciones, precios orientativos).", input_schema:obj({}), strict:true },
   { name:"proponer_resultado", description:"Propone registrar el resultado de una llamada en el CRM. Pau lo confirma en pantalla.",
     input_schema:obj({ id:{ type:"string", description:"ID del lead, p. ej. L-215" }, resultado:{ type:"string", enum:["no-contesta", "no-interesa", "volver", "reunion", "interesado", "seguimiento", "descartar"] }, detalle:{ type:"string", description:"Detalle breve: fecha y hora si es volver o reunión, o qué dijo" } }, ["id", "resultado", "detalle"]), strict:true },
   { name:"proponer_nota", description:"Propone añadir una nota a un negocio del CRM. Pau la confirma en pantalla.",

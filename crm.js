@@ -1,4 +1,4 @@
-// CRM PmotionIA: puente entre la app y la hoja de Google (Apps Script) + Google Calendar (iCal), Todoist y Metricool.
+// CRM Axia: puente entre la app y la hoja de Google (Apps Script) + Google Calendar (iCal), Todoist y Metricool.
 // Todas las claves viven en variables de entorno del servidor; la app solo habla con /api/crm/* (protegido por el PIN).
 const fs = require("fs"), path = require("path");
 const E = process.env;
@@ -164,7 +164,7 @@ async function metricool(){
 
 /* ---------- Mensajes tras la llamada: WhatsApp y email ---------- */
 // El agente redacta con lo que Pau escribe («qué piden»); Pau lo revisa y lo envía. Con ANTHROPIC_API_KEY redacta Claude; sin ella, una plantilla.
-const FIRMA = q => q + " · PmotionIA\nWhatsApp Business: 684 48 35 49\npmotionia.com";
+const FIRMA = q => q + " · Axia\nWhatsApp Business: 684 48 35 49\naxia.company";
 async function redactar(b){
   const canal = b.canal === "email" ? "email" : "whatsapp", tema = String(b.tema || "").trim().slice(0, 600);
   if (!tema) throw new Error("Escribe qué hay que enviar");
@@ -176,8 +176,8 @@ async function redactar(b){
     try {
       const A = require("@anthropic-ai/sdk"), c = new (A.default || A)();
       const r = await c.messages.create({ model:E.CEREBRO_MODELO_EQUIPO || "claude-haiku-5-5", max_tokens:700,
-        system:`Redactas mensajes de seguimiento de PmotionIA justo después de una llamada a un negocio. Español de España, cercano y profesional, de tú si es WhatsApp y de usted solo si el tema lo pide. Corto: WhatsApp 2-4 frases; email 4-8 frases. Habla de lo que gana el negocio (tiempo, clientes, citas), nunca de «agentes» ni jerga de IA. No des precios salvo que el tema los traiga escritos. No inventes datos. No pongas firma (se añade sola). Nunca escribas «soy X de PmotionIA» ni «de PmotionIA» al presentarte: preséntate solo con el nombre. El asunto del email no lleva la marca PmotionIA. ${canal === "email" ? 'Devuelve JSON: {"asunto":"...","texto":"..."}' : 'Devuelve JSON: {"texto":"..."}'} y nada más.`,
-        messages:[{ role:"user", content:`Negocio: ${negocio || "(sin ficha)"}${l && l.Tipo ? " (" + l.Tipo + ", " + (l.Zona || "") + ")" : ""}\nLlamó: ${quien} de PmotionIA\nQué hay que enviar: ${tema}` }] });
+        system:`Redactas mensajes de seguimiento de Axia justo después de una llamada a un negocio. Español de España, cercano y profesional, de tú si es WhatsApp y de usted solo si el tema lo pide. Corto: WhatsApp 2-4 frases; email 4-8 frases. Habla de lo que gana el negocio (tiempo, clientes, citas), nunca de «agentes» ni jerga de IA. No des precios salvo que el tema los traiga escritos. No inventes datos. No pongas firma (se añade sola). Nunca escribas «soy X de Axia» ni «de Axia» al presentarte: preséntate solo con el nombre. El asunto del email no lleva la marca Axia. ${canal === "email" ? 'Devuelve JSON: {"asunto":"...","texto":"..."}' : 'Devuelve JSON: {"texto":"..."}'} y nada más.`,
+        messages:[{ role:"user", content:`Negocio: ${negocio || "(sin ficha)"}${l && l.Tipo ? " (" + l.Tipo + ", " + (l.Zona || "") + ")" : ""}\nLlamó: ${quien} de Axia\nQué hay que enviar: ${tema}` }] });
       const j = JSON.parse((r.content.find(x => x.type === "text") || {}).text.replace(/^[^{]*/, "").replace(/[^}]*$/, ""));
       asunto = j.asunto || ""; texto = j.texto || "";
     } catch (e) { texto = ""; }
@@ -188,7 +188,7 @@ async function redactar(b){
       : `Hola${negocio ? ", " + negocio : ""} 👋 Soy ${quien}. Gracias por atenderme. Te paso lo que hablamos: ${tema}.`;
     asunto = tema.charAt(0).toUpperCase() + tema.slice(1, 70);
   }
-  if (canal === "email"){ texto = texto.replace(/\s+$/, "") + "\n\n" + FIRMA(quien); return { asunto:String(asunto || "Lo que hablamos").replace(/^\s*PmotionIA\s*[·:|-]\s*/i, ""), texto, ia:!!E.ANTHROPIC_API_KEY }; }
+  if (canal === "email"){ texto = texto.replace(/\s+$/, "") + "\n\n" + FIRMA(quien); return { asunto:String(asunto || "Lo que hablamos").replace(/^\s*Axia\s*[·:|-]\s*/i, ""), texto, ia:!!E.ANTHROPIC_API_KEY }; }
   return { texto, ia:!!E.ANTHROPIC_API_KEY };
 }
 async function email(b){

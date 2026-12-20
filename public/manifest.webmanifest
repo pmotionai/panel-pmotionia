@@ -1,13 +1,13 @@
 {
-  "name": "PmotionIA CRM",
-  "short_name": "PmotionIA",
-  "description": "CRM de Pau: llamadas, clientes potenciales, agenda, tareas y asistente.",
+  "name": "Axia CRM",
+  "short_name": "Axia",
+  "description": "CRM de Axia: llamadas, despachos, pipeline, agenda e informes.",
   "lang": "es",
-  "start_url": "/?app=1",
+  "start_url": "/axia?app=1",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#ffffff",
+  "background_color": "#f6f6f5",
+  "theme_color": "#f6f6f5",
   "icons": [
     {
       "src": "/icon-192.png",
