@@ -709,8 +709,9 @@ function vHoy(){
 }
 
 /* ================= LLAMADAS (power dialer) ================= */
+// 22/12: solo empresas de reformas (el nicho de ahora)
 function cola(){
-  return S.rows.filter(l => ["POR LLAMAR","VOLVER A LLAMAR","CON FECHA","NUEVO"].includes(String(l.Estado).toUpperCase()) && (!nextDate(l) || nextDate(l) <= S.hoy) && !S.skip.has(l.ID))
+  return S.rows.filter(l => /reforma/i.test(l.Tipo || "") && ["POR LLAMAR","VOLVER A LLAMAR","CON FECHA","NUEVO"].includes(String(l.Estado).toUpperCase()) && (!nextDate(l) || nextDate(l) <= S.hoy) && !S.skip.has(l.ID))
     .sort((a, b) => { const fa = nextDate(a) ? 0 : 1, fb = nextDate(b) ? 0 : 1; if (fa !== fb) return fa - fb;
       const oa = abiertoAhora(a) === false ? 1 : 0, ob = abiertoAhora(b) === false ? 1 : 0; if (oa !== ob) return oa - ob;
       return (+a.Prioridad || 9) - (+b.Prioridad || 9) || (nextDate(a) + nextTime(a)).localeCompare(nextDate(b) + nextTime(b)); });
