@@ -17,10 +17,10 @@ async function hoja(body, intento = 0){
 const hoyMadrid = () => new Intl.DateTimeFormat("sv-SE", { timeZone:"Europe/Madrid" }).format(new Date());
 const hora = () => new Intl.DateTimeFormat("es-ES", { timeZone:"Europe/Madrid", hour:"2-digit", minute:"2-digit" }).format(new Date());
 
-// Guion del nicho (despachos de abogados): variable GUION_AXIA_B64 en Render; en local, el archivo del repo
+// Guion del nicho (empresas de reformas desde 22/12): variable GUION_AXIA_B64 en Render; en local, el archivo del repo
 function guion(){
   if (E.GUION_AXIA_B64) return Buffer.from(E.GUION_AXIA_B64, "base64").toString("utf8");
-  for (const p of [path.join(__dirname, "guion-axia.md"), path.join(__dirname, "../../../data/ventas/guion-abogados.md")]){
+  for (const p of [path.join(__dirname, "guion-axia.md"), path.join(__dirname, "../../../data/ventas/guion-reformas-corto.md")]){
     try { return fs.readFileSync(p, "utf8"); } catch (e) {}
   }
   return "";
@@ -123,7 +123,7 @@ async function guardar(b, q){
 async function nuevo(b, q){
   if (q !== "Pau") throw new Error("Solo Pau crea fichas");
   const row = limpiaSet(b.row, q);
-  if (!row.Negocio) throw new Error("Falta el nombre del despacho");
+  if (!row.Negocio) throw new Error("Falta el nombre de la empresa");
   if (row.Notas) row.Notas = row.Notas.slice(1);
   row.Estado = row.Estado || "POR LLAMAR";
   row.Origen = row.Origen || "CRM Axia " + hoyMadrid();
