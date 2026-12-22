@@ -486,6 +486,7 @@ const eur = n => n ? new Intl.NumberFormat("es-ES",{style:"currency",currency:"E
 // Earnings: lo ganado con clientes cerrados (importe puesto al marcar «Es cliente»)
 const earnings = () => S.rows.filter(l => etapaDe(l).k === "ganado").reduce((s, l) => s + valor(l), 0);
 const earnTxt = () => eur(earnings()) === "—" ? "0 €" : eur(earnings());
+const enJuegoTxt = () => { const n = S.rows.filter(l => abierto(l) && valor(l) > 0).length; return n + (n === 1 ? " empresa en juego" : " empresas en juego"); };
 const tel = l => String(l["Teléfono"] || "").replace(/\D/g, "");
 const telFmt = t => t.length === 9 ? t.replace(/(\d{3})(\d{2})(\d{2})(\d{2})/, "$1 $2 $3 $4") : t;
 const diasDesde = d => { if (!d) return 99; return Math.round((new Date(S.hoy) - new Date(d)) / 864e5); };
@@ -700,7 +701,7 @@ function vHoy(){
     <div class="kpis k5">
       <div class="card kpi"><div class="l">Llamadas hoy</div><div class="v num">${llam}<small>/ 25</small></div><div class="bar"><i style="width:${Math.min(100, llam / 25 * 100)}%"></i></div></div>
       <div class="card kpi"><div class="l">Reuniones esta semana</div><div class="v num">${reu}<small>/ 3</small></div><div class="bar"><i style="width:${Math.min(100, reu / 3 * 100)}%"></i></div></div>
-      <div class="card kpi"><div class="l">Pipeline abierto</div><div class="v num">${eur(pipe)}</div><div class="s muted" style="font-size:12.5px;margin-top:8px">${abiertos.length} empresas en curso</div></div>
+      <div class="card kpi"><div class="l">Pipeline abierto</div><div class="v num">${eur(pipe)}</div><div class="s muted" style="font-size:12.5px;margin-top:8px">${enJuegoTxt()}</div></div>
       <div class="card kpi"><div class="l">Propuestas enviadas</div><div class="v num">${props}</div><div class="s muted" style="font-size:12.5px;margin-top:8px">enviadas a empresas</div></div>
       <div class="card kpi"><div class="l">Earnings</div><div class="v num">${earnTxt()}</div><div class="s muted" style="font-size:12.5px;margin-top:8px">${(n => n + (n === 1 ? " cliente ganado" : " clientes ganados"))(S.rows.filter(l => etapaDe(l).k === "ganado").length)}</div></div>
     </div>
@@ -1045,7 +1046,7 @@ function vPipeline(){
     return `<div class="lane" data-k="${et.k}"><h4><span class="stage" style="--c:${et.c}"><i></i></span>${et.n} <span class="n num">${ls.length}</span><span class="sum num">${sum ? eur(sum) : ""}</span></h4>${ls.map(card).join("")}</div>`; }).join("");
   const perd = S.rows.filter(l => etapaDe(l).k === "perdido").length;
   const tot = S.rows.filter(abierto).reduce((s, l) => s + valor(l), 0);
-  return `<div class="wrap" style="max-width:1400px"><div class="head"><div><h1>Pipeline</h1><p class="num">${S.rows.filter(abierto).length} abiertos · ${eur(tot)} en juego · ${earnTxt()} de earnings · arrastra para cambiar de etapa</p></div>
+  return `<div class="wrap" style="max-width:1400px"><div class="head"><div><h1>Pipeline</h1><p class="num">${enJuegoTxt()} · ${tot ? eur(tot) : "0 €"} · ${earnTxt()} de earnings · arrastra para cambiar de etapa</p></div>
     <div class="acts"><button class="btn pri" onclick="nuevoDespacho()">${svg('<path d="M12 5v14M5 12h14"/>')}Nueva empresa</button></div></div>
     <div class="board">${lanes}</div><div class="lost" data-k="perdido">Suelta aquí para marcar como perdido · ${perd} perdidos</div></div>`;
 }
