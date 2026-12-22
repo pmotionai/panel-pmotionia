@@ -477,7 +477,9 @@ const ex = l => S.extras[l.ID] || {};
 const dia = v => { if (!v) return ""; const s = String(v); const m = s.match(/\d{4}-\d{2}-\d{2}/); if (m && !/T\d\d:.*Z$/.test(s)) return m[0]; const d = new Date(s); return isNaN(d) ? "" : new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Madrid"}).format(d); };
 const nextDate = l => dia(l["Fecha próxima acción"]);
 const nextTime = l => { const m = String(l["Próxima acción"] || "").match(/\b(\d{1,2}):(\d{2})\b/); return m ? m[1].padStart(2,"0") + ":" + m[2] : ""; };
-const valor = l => { const v = parseFloat(String(ex(l).valor || "").replace(/\./g,"").replace(",", ".")); return isNaN(v) ? 0 : v; };
+// 22/12: sin importe propio, reuniones e interesados valen el ticket medio de Pau (extras._ticket)
+const EN_JUEGO = ["INTERESADO","SEGUIMIENTO","REUNIÓN","VISITAR","DEMO ENVIADA"];
+const valor = l => { const v = parseFloat(String(ex(l).valor || "").replace(/\./g,"").replace(",", ".")); return isNaN(v) ? (EN_JUEGO.includes(String(l.Estado || "").toUpperCase()) ? +S.extras._ticket || 0 : 0) : v; };
 const eur = n => n ? new Intl.NumberFormat("es-ES",{style:"currency",currency:"EUR",maximumFractionDigits:0}).format(n) : "—";
 const tel = l => String(l["Teléfono"] || "").replace(/\D/g, "");
 const telFmt = t => t.length === 9 ? t.replace(/(\d{3})(\d{2})(\d{2})(\d{2})/, "$1 $2 $3 $4") : t;
@@ -674,7 +676,7 @@ function semana(){ const d = new Date(S.hoy + "T12:00"), wd = (d.getDay() + 6) %
   const f = x => x.toISOString().slice(0, 10); return [f(a), f(b)]; }
 function reunionesSemana(){ const [a, b] = semana(); let n = 0;
   S.rows.forEach(l => historial(l).forEach(e => { if (e.d >= a && e.d <= b && /reuni[oó]n agendada|demo agendada|reuni[oó]n confirmada/i.test(e.t)) n++; })); return n; }
-function llamadasDe(d){ let n = 0; S.rows.forEach(l => historial(l).forEach(e => { if (e.d === d && e.tipo === "llamada") n++; })); return n; }
+function llamadasDe(d){ let n = 0; S.rows.forEach(l => historial(l).forEach(e => { if (e.d === d && e.tipo === "llamada") n++; })); return Math.max(n, +((S.extras._dias || {})[d]) || 0); } // _dias: total del día que dice Pau
 function vHoy(){
   const abiertos = S.rows.filter(abierto);
   const pend = abiertos.filter(l => nextDate(l) && nextDate(l) <= S.hoy).sort((a, b) => (nextDate(a) + nextTime(a)).localeCompare(nextDate(b) + nextTime(b)));
