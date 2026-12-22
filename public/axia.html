@@ -138,6 +138,7 @@ main{overflow:auto;position:relative}
 
 /* KPIs */
 .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.kpis.k5{grid-template-columns:repeat(5,minmax(0,1fr))}
 .kpi{padding:16px}
 .kpi .l{font-size:12.5px;color:var(--muted);font-weight:520}
 .kpi .v{font-size:28px;font-weight:680;letter-spacing:-.02em;margin-top:4px}
@@ -386,7 +387,8 @@ select.inp{appearance:none;background:var(--surface) url("data:image/svg+xml,%3C
   .tabbar .nav .badge{display:none}
   .wrap{padding:18px 16px 40px}
   .head h1{font-size:22px}
-  .kpis{grid-template-columns:1fr 1fr}
+  .kpis,.kpis.k5{grid-template-columns:1fr 1fr}
+  .kpis.k5 .kpi:last-child{grid-column:1/-1}
   .grid2,.dialer{grid-template-columns:minmax(0,1fr)}
   .script{position:static;max-height:none}
   .outcomes{grid-template-columns:repeat(3,1fr)}
@@ -477,10 +479,13 @@ const ex = l => S.extras[l.ID] || {};
 const dia = v => { if (!v) return ""; const s = String(v); const m = s.match(/\d{4}-\d{2}-\d{2}/); if (m && !/T\d\d:.*Z$/.test(s)) return m[0]; const d = new Date(s); return isNaN(d) ? "" : new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Madrid"}).format(d); };
 const nextDate = l => dia(l["Fecha próxima acción"]);
 const nextTime = l => { const m = String(l["Próxima acción"] || "").match(/\b(\d{1,2}):(\d{2})\b/); return m ? m[1].padStart(2,"0") + ":" + m[2] : ""; };
-// 22/12: sin importe propio, reuniones e interesados valen el ticket medio de Pau (extras._ticket)
-const EN_JUEGO = ["INTERESADO","SEGUIMIENTO","REUNIÓN","VISITAR","DEMO ENVIADA"];
+// 22/12: sin importe propio, solo las empresas con reunión o propuesta valen el ticket medio de Pau (extras._ticket)
+const EN_JUEGO = ["REUNIÓN","VISITAR","DEMO ENVIADA"];
 const valor = l => { const v = parseFloat(String(ex(l).valor || "").replace(/\./g,"").replace(",", ".")); return isNaN(v) ? (EN_JUEGO.includes(String(l.Estado || "").toUpperCase()) ? +S.extras._ticket || 0 : 0) : v; };
 const eur = n => n ? new Intl.NumberFormat("es-ES",{style:"currency",currency:"EUR",maximumFractionDigits:0}).format(n) : "—";
+// Earnings: lo ganado con clientes cerrados (importe puesto al marcar «Es cliente»)
+const earnings = () => S.rows.filter(l => etapaDe(l).k === "ganado").reduce((s, l) => s + valor(l), 0);
+const earnTxt = () => eur(earnings()) === "—" ? "0 €" : eur(earnings());
 const tel = l => String(l["Teléfono"] || "").replace(/\D/g, "");
 const telFmt = t => t.length === 9 ? t.replace(/(\d{3})(\d{2})(\d{2})(\d{2})/, "$1 $2 $3 $4") : t;
 const diasDesde = d => { if (!d) return 99; return Math.round((new Date(S.hoy) - new Date(d)) / 864e5); };
@@ -692,11 +697,12 @@ function vHoy(){
   return `<div class="wrap">
     <div class="head"><div><h1>${saludo}, ${esc(S.quien)}</h1><p>${fecha.charAt(0).toUpperCase() + fecha.slice(1)}</p></div>
       <div class="acts"><button class="btn sec" onclick="nuevoDespacho()">${svg('<path d="M12 5v14M5 12h14"/>')}Nueva empresa</button><button class="btn pri" onclick="go('llamadas')">${svg(ICON.llamada)}Empezar llamadas</button></div></div>
-    <div class="kpis">
+    <div class="kpis k5">
       <div class="card kpi"><div class="l">Llamadas hoy</div><div class="v num">${llam}<small>/ 25</small></div><div class="bar"><i style="width:${Math.min(100, llam / 25 * 100)}%"></i></div></div>
       <div class="card kpi"><div class="l">Reuniones esta semana</div><div class="v num">${reu}<small>/ 3</small></div><div class="bar"><i style="width:${Math.min(100, reu / 3 * 100)}%"></i></div></div>
       <div class="card kpi"><div class="l">Pipeline abierto</div><div class="v num">${eur(pipe)}</div><div class="s muted" style="font-size:12.5px;margin-top:8px">${abiertos.length} empresas en curso</div></div>
-      <div class="card kpi"><div class="l">Propuestas enviadas</div><div class="v num">${props}</div><div class="s muted" style="font-size:12.5px;margin-top:8px">${S.rows.filter(l => etapaDe(l).k === "ganado").length} ganados</div></div>
+      <div class="card kpi"><div class="l">Propuestas enviadas</div><div class="v num">${props}</div><div class="s muted" style="font-size:12.5px;margin-top:8px">enviadas a empresas</div></div>
+      <div class="card kpi"><div class="l">Earnings</div><div class="v num">${earnTxt()}</div><div class="s muted" style="font-size:12.5px;margin-top:8px">${(n => n + (n === 1 ? " cliente ganado" : " clientes ganados"))(S.rows.filter(l => etapaDe(l).k === "ganado").length)}</div></div>
     </div>
     <div class="grid2">
       <div class="col">
@@ -1039,7 +1045,7 @@ function vPipeline(){
     return `<div class="lane" data-k="${et.k}"><h4><span class="stage" style="--c:${et.c}"><i></i></span>${et.n} <span class="n num">${ls.length}</span><span class="sum num">${sum ? eur(sum) : ""}</span></h4>${ls.map(card).join("")}</div>`; }).join("");
   const perd = S.rows.filter(l => etapaDe(l).k === "perdido").length;
   const tot = S.rows.filter(abierto).reduce((s, l) => s + valor(l), 0);
-  return `<div class="wrap" style="max-width:1400px"><div class="head"><div><h1>Pipeline</h1><p class="num">${S.rows.filter(abierto).length} abiertos · ${eur(tot)} en juego · arrastra para cambiar de etapa</p></div>
+  return `<div class="wrap" style="max-width:1400px"><div class="head"><div><h1>Pipeline</h1><p class="num">${S.rows.filter(abierto).length} abiertos · ${eur(tot)} en juego · ${earnTxt()} de earnings · arrastra para cambiar de etapa</p></div>
     <div class="acts"><button class="btn pri" onclick="nuevoDespacho()">${svg('<path d="M12 5v14M5 12h14"/>')}Nueva empresa</button></div></div>
     <div class="board">${lanes}</div><div class="lost" data-k="perdido">Suelta aquí para marcar como perdido · ${perd} perdidos</div></div>`;
 }
@@ -1060,7 +1066,7 @@ function moverEtapa(id, k){
   const et = [...ETAPAS, PERDIDO].find(e => e.k === k);
   if (k === "perdido") return modal(`<h3>¿Por qué se pierde ${esc(l.Negocio)}?</h3><select class="inp" id="mm"><option>No tiene tiempo</option><option>Ya tiene programa / sistema</option><option>No le ve valor</option><option>Empresa demasiado pequeña</option><option>Precio</option><option>No quiere que le escriban</option><option>Otro</option></select>
     <div class="foot"><button class="btn sec" onclick="closeModal()">Cancelar</button><button class="btn pri" onclick="const m=$('#mm').value;closeModal();guardar('${id}',{Estado:'NO INTERESADO',Notas:'perdido: '+m},{motivo:m},'Marcado como perdido')">Marcar perdido</button></div>`);
-  if (k === "ganado") return modal(`<h3>¿${esc(l.Negocio)} es cliente?</h3><p class="muted">Se pasa a la hoja de Clientes con su servicio. Puedes poner el importe.</p><div class="fields" style="margin-top:14px"><label>Valor del proyecto €<input class="inp" id="mv" value="${esc(ex(l).valor || "")}" inputmode="numeric"></label></div>
+  if (k === "ganado") return modal(`<h3>¿${esc(l.Negocio)} es cliente?</h3><p class="muted">Se pasa a la hoja de Clientes con su servicio. Puedes poner el importe.</p><div class="fields" style="margin-top:14px"><label>Valor del proyecto €<input class="inp" id="mv" value="${esc(ex(l).valor || valor(l) || "")}" inputmode="numeric"></label></div>
     <div class="foot"><button class="btn sec" onclick="closeModal()">Cancelar</button><button class="btn pri" onclick="const v=$('#mv').value;closeModal();guardar('${id}',{Estado:'CLIENTE',Notas:'¡ganado!'},v?{valor:v}:null,'¡Cliente nuevo! 🎉')">Es cliente</button></div>`);
   const set = { Estado:et.def, Notas:"etapa → " + et.n };
   if (k === "reunion" && !nextDate(l)) return modal(`<h3>¿Cuándo es la reunión con ${esc(l.Negocio)}?</h3><input class="inp" type="datetime-local" id="md" value="${manana("17:00")}">
@@ -1120,7 +1126,7 @@ function vInformes(){
       <div class="card kpi"><div class="l">Llamadas · 7 días</div><div class="v num">${semanaLl}</div></div>
       <div class="card kpi"><div class="l">Contacto → reunión</div><div class="v num">${convLl}<small>%</small></div></div>
       <div class="card kpi"><div class="l">Ganados</div><div class="v num">${n("ganado")}</div></div>
-      <div class="card kpi"><div class="l">Valor ganado</div><div class="v num">${eur(todos.filter(l => etapaDe(l).k === "ganado").reduce((s, l) => s + valor(l), 0))}</div></div>
+      <div class="card kpi"><div class="l">Earnings</div><div class="v num">${earnTxt()}</div></div>
     </div>
     <div class="grid2"><div class="col">
       <div class="card funnel"><h3>Emails en frío <span class="muted">de los que han recibido el email 1</span></h3>${fe.map(([n, v], i) => `<div class="st"><span class="stage" style="--c:${ETAPAS[Math.min(i + 1, 4)].c}"><i></i>${n}</span><div class="track"><i style="width:${v / fmx * 100}%"></i></div><span class="num" style="text-align:right">${v}${i ? ` <span class="faint">${fe[i - 1][1] ? Math.round(v / fe[i - 1][1] * 100) : 0}%</span>` : ""}</span></div>`).join("")}<div style="height:10px"></div></div>
