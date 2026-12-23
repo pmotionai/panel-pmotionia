@@ -102,23 +102,40 @@ async function enviados(id, q){
 // tras guardar (17/12): solo se vuelve a leer la hoja de leads; extras y correos ya están al día en la caché porque los acabamos de escribir,
 // y las visitas no cambian al guardar. Antes cada guardado hacía 4 lecturas más a la hoja de Google (lentas) y el botón tardaba varios segundos.
 async function datos(q, fresh, trasGuardar){
-  const [rows, ex, vis, cor] = await Promise.all([crm.leads(fresh), extras(fresh && !trasGuardar), q === "Pau" ? visitas(fresh && !trasGuardar).catch(() => ({})) : {}, q === "Pau" ? correos(!trasGuardar).catch(() => ({})) : {}]);
+  const [rows, ex, vis, cor] = await Promise.all([trasGuardar && !fresh && crm.copia() || crm.leads(fresh), extras(fresh && !trasGuardar), q === "Pau" ? visitas(fresh && !trasGuardar).catch(() => ({})) : {}, q === "Pau" ? correos(!trasGuardar).catch(() => ({})) : {}]);
   // gmail: la cuenta de Google de Axia (variable AXIA_GMAIL en Render), para abrir los enlaces de Gmail en esa cuenta; solo para Pau
   return { rows:crm.deQuien(rows, q), extras:ex, visitas:vis, correos:cor, hoy:hoyMadrid(), quien:q, gmail:q === "Pau" ? (E.AXIA_GMAIL || "") : "" };
+}
+// Cada cambio lleva un identificador (op): si el navegador lo reintenta, no se apunta dos veces
+const ops = new Map();
+function guardarUnaVez(b, q){
+  const op = String(b.op || "").slice(0, 40); if (!op) return guardar(b, q);
+  const k = q + ":" + op;
+  if (ops.has(k)) return ops.get(k).then(() => datos(q, false, true));
+  const p = guardar(b, q); ops.set(k, p); p.catch(() => ops.delete(k));
+  if (ops.size > 500) ops.delete(ops.keys().next().value);
+  return p;
 }
 async function guardar(b, q){
   const id = String(b.id || ""); if (!esId(id)) throw new Error("Falta el ID");
   await suyo(id, q);
   const set = limpiaSet(b.set, q);
+  let releer = false;
+  // Primero lo que se puede repetir sin problema; la nota del historial va después, para que un reintento no la duplique
+  if (b.extra) await guardarExtra(id, b.extra);
   if (set.Estado === "CLIENTE"){
+    releer = true;
     delete set.Estado;
     if (Object.keys(set).length) await hoja({ action:"update", sheet:"leads", find:{ ID:id }, set });
     await hoja({ action:"to_client", find:{ ID:id }, row:{} });
-  } else if (Object.keys(set).length) await hoja({ action:"update", sheet:"leads", find:{ ID:id }, set });
-  if (b.extra) await guardarExtra(id, b.extra);
-  await guardarCorreo(id, b.correo, /email \d enviado/i.test(set.Notas || ""));
+  } else if (Object.keys(set).length){
+    const r = await hoja({ action:"update", sheet:"leads", find:{ ID:id }, set });
+    releer = !crm.parche(r.row);
+  }
+  const enviado = /email \d enviado/i.test(set.Notas || "");
+  try { await guardarCorreo(id, b.correo, enviado); } catch (e) { if (!enviado) throw e; console.error("correo:", e.message); }
   // 19/12: si no ha cambiado nada de la hoja de leads (p. ej. «Enviar email N» o un comentario), no se vuelve a leer: era otra llamada lenta a Google
-  return datos(q, Object.keys(set).length > 0, true);
+  return datos(q, releer, true);
 }
 async function nuevo(b, q){
   if (q !== "Pau") throw new Error("Solo Pau crea fichas");
@@ -194,7 +211,7 @@ async function handle(req, res, P, send, readBody){
   }
   return readBody(req, b => {
     if (!b) return send(res, 400, { error:"json" });
-    if (P === "/api/axia/guardar") return ok(guardar(b, q));
+    if (P === "/api/axia/guardar") return ok(guardarUnaVez(b, q));
     if (P === "/api/axia/nuevo") return ok(nuevo(b, q));
     if (P === "/api/axia/borrar") return ok(borrar(b, q));
     if (P === "/api/axia/reel-marcar") return ok(marcarReel(b, q));

@@ -17,10 +17,21 @@ async function hoja(body){
 let cache = { t:0, rows:null };
 async function leads(force){
   if (!force && cache.rows && Date.now() - cache.t < 60000) return cache.rows;
-  const j = await hoja({ action:"get", sheet:"leads" });
-  cache = { t:Date.now(), rows:j.rows || [] };
+  const t0 = Date.now(), j = await hoja({ action:"get", sheet:"leads" });
+  // si se guardó una ficha mientras se leía la hoja, vale la fila recién guardada
+  cache = { t:Date.now(), rows:(j.rows || []).map(r => { const p = parches.get(r.ID); return p && p.t > t0 ? p.row : r; }) };
   return cache.rows;
 }
+// 23/12: al guardar, la hoja ya devuelve la fila cambiada; se pone en la copia y no hay que releerlo todo (2-4 s)
+const parches = new Map();
+function parche(row){
+  if (!row || !row.ID) return false;
+  parches.set(row.ID, { t:Date.now(), row });
+  if (!cache.rows || !cache.rows.some(r => r.ID === row.ID)) return false;
+  cache.rows = cache.rows.map(r => r.ID === row.ID ? row : r);
+  return true;
+}
+const copia = () => cache.rows;
 // Resultados de llamada (igual que scripts/ventas.mjs, más «seguimiento»)
 const RES = {
   "no-contesta": { Estado:"VOLVER A LLAMAR", nota:"no contesta" },
@@ -229,4 +240,4 @@ async function handle(req, res, P, send, readBody){
     send(res, 404, { error:"no" });
   });
 }
-module.exports = { handle, leads, deQuien, esInmo, esGest, agenda, correo, redes, metricool, tareasTodoist, todoist, nota, resultado, leeGuion, conexiones, email };
+module.exports = { handle, leads, parche, copia, deQuien, esInmo, esGest, agenda, correo, redes, metricool, tareasTodoist, todoist, nota, resultado, leeGuion, conexiones, email };

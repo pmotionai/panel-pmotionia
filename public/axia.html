@@ -398,6 +398,8 @@ select.inp{appearance:none;background:var(--surface) url("data:image/svg+xml,%3C
   .fields{grid-template-columns:1fr}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+#pend{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:90;display:flex;align-items:center;gap:10px;flex-wrap:wrap;max-width:min(560px,92vw);padding:10px 14px;border-radius:14px;background:var(--ink);color:var(--on-ink);font-size:13px}
+#pend[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -451,6 +453,7 @@ select.inp{appearance:none;background:var(--surface) url("data:image/svg+xml,%3C
   <div class="palbox"><input id="palq" placeholder="Busca una empresa, una persona o una acción…" autocomplete="off"><div class="palres" id="palres"></div></div>
 </div>
 <div class="modal" id="modal" onclick="if(event.target===this)closeModal()"><div class="mbox" id="mbox"></div></div>
+<div id="pend" role="alert" hidden></div>
 <div class="toast" id="toast"></div>
 <div class="stip" id="stip"></div>
 
@@ -545,18 +548,96 @@ async function api(p, body){
     return j;
   } finally { loading(false); }
 }
-function setData(d){ S.rows = d.rows || []; S.extras = d.extras || {}; S.visitas = d.visitas || {}; S.correos = d.correos || {}; S.hoy = d.hoy || S.hoy; S.quien = d.quien || S.quien; if (d.gmail !== undefined) S.gmail = d.gmail; }
+/* 23/12: cada viaje a la hoja de Google tarda 2-4 s, así que la pantalla nunca lo espera.
+   base = lo último que dijo el servidor (con copia en este dispositivo para abrir al momento); pend = cambios aún sin guardar.
+   Lo que se ve es siempre base + pend; los cambios se envían por detrás, de uno en uno. */
+let base = null, pend = [], ver = 0, enviando = false;
+const hoyLocal = () => new Intl.DateTimeFormat("sv-SE", { timeZone:"Europe/Madrid" }).format(new Date());
+const horaLocal = () => new Intl.DateTimeFormat("es-ES", { timeZone:"Europe/Madrid", hour:"2-digit", minute:"2-digit" }).format(new Date());
+const lee = k => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } };
+const escribe = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+function guardaCopia(){ if (base) escribe("axia-copia", { d:base, agenda:S.agenda, guion:S.guion }); }
+function borraCopia(){ try { localStorage.removeItem("axia-copia"); } catch (e) {} }
+function setData(d){ base = d; ver++; pintaDatos(); guardaCopia(); }
+function pintaDatos(){
+  const d = base || {};
+  S.rows = d.rows || []; S.extras = d.extras || {}; S.visitas = d.visitas || {}; S.correos = d.correos || {}; S.hoy = d.hoy || S.hoy; S.quien = d.quien || S.quien; if (d.gmail !== undefined) S.gmail = d.gmail;
+  pend.forEach(aplica);
+}
+// Lo mismo que hará el servidor con el cambio, para enseñarlo ya
+function aplica(o){
+  const set = o.set || {}, enviado = /email \d enviado/i.test(set.Notas || "");
+  if (Object.keys(set).length) S.rows = S.rows.map(l => {
+    if (l.ID !== o.id) return l;
+    const n = { ...l, Actualizado:o.dia };
+    for (const [k, v] of Object.entries(set)){
+      if (k === "Notas") { if (String(v).trim()) n.Notas = (l.Notas ? l.Notas + " · " : "") + o.dia + ": " + (S.quien && S.quien !== "Pau" ? S.quien + " · " : "") + o.hora + ": " + String(v).trim(); }
+      else n[k] = v;
+    }
+    if (set["Próxima acción"] !== undefined) n["Fecha próxima acción"] = (String(set["Próxima acción"]).match(/\d{4}-\d{2}-\d{2}/) || [""])[0];
+    if (set.Estado === "CLIENTE"){ n["Próxima acción"] = "Ver hoja Clientes"; n["Fecha próxima acción"] = ""; }
+    return n;
+  });
+  if (o.extra) S.extras = { ...S.extras, [o.id]:{ ...(S.extras[o.id] || {}), ...o.extra } };
+  if (enviado){ S.correos = { ...S.correos }; delete S.correos[o.id]; }
+  else if (o.correo){
+    const c = o.correo, a = S.correos[o.id], cur = a && a.paso === c.paso ? { ...a } : { paso:c.paso };
+    ["comentario", "texto", "tipo"].forEach(k => { if (c[k] !== undefined) cur[k] = c[k]; });
+    if (c.orden !== undefined){ if (c.orden) cur.orden = o.dia + " " + o.hora; else delete cur.orden; }
+    S.correos = { ...S.correos, [o.id]:cur };
+  }
+}
+const firmaDatos = () => JSON.stringify([S.rows, S.extras, S.visitas, S.correos, S.hoy, S.quien]);
+// Repinta tras una respuesta del servidor solo si algo ha cambiado y sin borrar lo que se esté escribiendo
+function refresca(antes){
+  if (antes === firmaDatos()) return;
+  const a = document.activeElement, escribiendo = z => a && $(z).contains(a) && (/INPUT|TEXTAREA|SELECT/.test(a.tagName) || a.isContentEditable);
+  const nota = $("#callnote"), llamada = nota && (nota.value || OC);
+  if (!escribiendo("#main") && !llamada && !dragId) render();
+  if (S.open && !dirty && !escribiendo("#drawer") && !($("#nota") || {}).value) renderDrawer();
+}
 async function cargar(fresh){
-  const d = await api("datos" + (fresh ? "?fresh=1" : "")); setData(d);
+  const primera = !base, v = ver, d = await api("datos" + (fresh ? "?fresh=1" : ""));
+  const antes = firmaDatos();
+  // si entretanto se ha guardado algo, esta lectura puede ser vieja: manda la respuesta del guardado
+  if (primera || (v === ver && !pend.some(o => !o.error))) setData(d);
   $("#mename").textContent = S.quien; $("#avatar").textContent = (S.quien || "?")[0];
-  render();
-  if (!S.guion) api("guion").then(g => { S.guion = g.texto || ""; if (S.view === "llamadas") render(); }).catch(() => {});
-  if (S.quien === "Pau") api("agenda").then(a => { S.agenda = a.eventos || []; if (S.view === "hoy") render(); }).catch(() => {});
+  if (primera) render(); else refresca(antes);
+  api("guion").then(g => { const n = g.texto || ""; if (n === S.guion) return; S.guion = n; guardaCopia(); if (S.view === "llamadas" && !(($("#callnote") || {}).value || OC)) render(); }).catch(() => {});
+  if (S.quien === "Pau") api("agenda").then(a => { S.agenda = a.eventos || []; guardaCopia(); if (S.view === "hoy") render(); }).catch(() => {});
 }
+function abreCopia(){
+  const c = lee("axia-copia"); if (!c || !c.d || !c.d.rows) return false;
+  base = { ...c.d, hoy:hoyLocal() }; S.agenda = c.agenda || []; S.guion = c.guion || "";
+  pintaDatos(); $("#mename").textContent = S.quien; $("#avatar").textContent = (S.quien || "?")[0]; render();
+  return true;
+}
+// El cambio se ve al momento; devuelve true en cuanto queda apuntado en este dispositivo
 async function guardar(id, set, extra, msg, correo){
-  try { const d = await api("guardar", { id, set, extra, correo }); setData(d); render(); if (S.open === id) renderDrawer(); toast(msg || "Guardado"); return true; }
-  catch (e){ if (e.message !== "PIN") toast("No se ha guardado: " + e.message); return false; }
+  pend.push({ op:Date.now().toString(36) + Math.random().toString(36).slice(2, 8), id, set:set || {}, extra:extra || null, correo, dia:hoyLocal(), hora:horaLocal() });
+  escribe("axia-pend", pend); pintaDatos(); render(); if (S.open === id) renderDrawer(); toast(msg || "Guardado");
+  enviaPend(); return true;
 }
+async function enviaPend(){
+  if (enviando) return; enviando = true;
+  try {
+    let o;
+    while ((o = pend.find(x => !x.error && !pend.some(y => y.error && y.id === x.id)))){
+      try {
+        const d = await api("guardar", { op:o.op, id:o.id, set:o.set, extra:o.extra, correo:o.correo });
+        const antes = firmaDatos(); pend = pend.filter(x => x !== o); setData(d); refresca(antes);
+      } catch (e){ o.error = e.message === "PIN" ? "vuelve a entrar con tu PIN" : e.message; }
+      escribe("axia-pend", pend); pintaPend();
+    }
+  } finally { enviando = false; pintaPend(); }
+}
+function pintaPend(){
+  const f = pend.filter(o => o.error), b = $("#pend"); b.hidden = !f.length; if (!f.length) return;
+  const n = [...new Set(f.map(o => (S.rows.find(l => l.ID === o.id) || {}).Negocio || o.id))].join(", ");
+  b.innerHTML = `<span>Sin guardar en la hoja: <b>${esc(n)}</b> (${esc(f[0].error)})</span><button class="btn sec sm" onclick="reintenta()">Reintentar</button><button class="btn ghost sm" style="color:inherit" onclick="descarta()">Descartar</button>`;
+}
+function reintenta(){ pend.forEach(o => delete o.error); pintaPend(); enviaPend(); }
+function descarta(){ if (!confirm("Se pierden los cambios que no se han guardado. ¿Seguro?")) return; pend = pend.filter(o => !o.error); escribe("axia-pend", pend); pintaPend(); pintaDatos(); render(); if (S.open) renderDrawer(); enviaPend(); }
 function toast(t){ const el = $("#toast"); el.textContent = t; el.classList.add("on"); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove("on"), 2600); }
 
 /* ================= navegación ================= */
@@ -935,14 +1016,7 @@ function pedirEnvio(id, si){
   const l = S.rows.find(x => x.ID === id), com = $("#mcom"), correo = { paso:pasoEmail(l) + 1, orden:si };
   if (com && dirty) correo.comentario = com.value.trim();
   dirty = false;
-  // 19/12: se ve al momento (antes esperaba a 2-3 viajes a la hoja de Google); se guarda por detrás y, si falla, se deshace
-  const antes = (S.correos || {})[id], cur = antes && antes.paso === correo.paso ? { ...antes } : { paso:correo.paso };
-  if (correo.comentario !== undefined) cur.comentario = correo.comentario;
-  if (si) cur.orden = S.hoy + " ahora"; else delete cur.orden;
-  S.correos = { ...(S.correos || {}), [id]:cur }; render(); if (S.open === id) renderDrawer();
-  toast(si ? "Apuntado: lo envío yo" : "Envío cancelado");
-  api("guardar", { id, set:{}, extra:null, correo }).then(d => { setData(d); render(); if (S.open === id) renderDrawer(); })
-    .catch(e => { S.correos = { ...S.correos, [id]:antes }; if (!antes) delete S.correos[id]; render(); if (S.open === id) renderDrawer(); if (e.message !== "PIN") toast("No se ha guardado: " + e.message); });
+  guardar(id, {}, null, si ? "Apuntado: lo envío yo" : "Envío cancelado", correo);
 }
 function copiarEmail(id){
   const t = textoEmail(S.rows.find(x => x.ID === id));
@@ -1353,13 +1427,17 @@ function showLogin(err){ $("#login").hidden = false; $("#pinerr").textContent = 
 $("#pinform").addEventListener("submit", async e => {
   e.preventDefault();
   const v = $("#pin").value.trim(); if (!v) return showLogin("Escribe el PIN");
+  if (v !== pin()){ borraCopia(); base = null; }
   try { localStorage.setItem("axia-pin", v); } catch (er) {}
   $("#login").hidden = true; $("#pin").blur();
-  try { await cargar(); } catch (err) { if (err.message !== "PIN") showLogin("No se ha podido conectar: " + err.message); }
+  try { await cargar(); reintenta(); } catch (err) { if (err.message !== "PIN") showLogin("No se ha podido conectar: " + err.message); }
 });
-function salir(){ try { localStorage.removeItem("axia-pin"); localStorage.removeItem("pm_pin"); } catch (e) {} location.reload(); }
+function salir(){ if (pend.length && !confirm("Hay cambios que aún no se han guardado en la hoja. ¿Salir y perderlos?")) return; borraCopia(); try { localStorage.removeItem("axia-pend"); localStorage.removeItem("axia-pin"); localStorage.removeItem("pm_pin"); } catch (e) {} location.reload(); }
 { const h0 = location.hash.slice(1); S.view = VISTAS.some(v => v.k === h0) ? h0 : "hoy"; }
-if (!pin()) showLogin(); else cargar().catch(e => { if (e.message !== "PIN") $("#main").innerHTML = `<div class="wrap"><div class="card empty" style="padding:40px">No se ha podido cargar el CRM: ${esc(e.message)}<br><br><button class="btn sec" onclick="cargar(true)">Reintentar</button></div></div>`; });
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js", { updateViaCache:"none" }).catch(() => {});
+pend = lee("axia-pend") || [];
+if (!pin()) showLogin(); else if (abreCopia()){ reintenta(); cargar().catch(e => { if (e.message !== "PIN") toast("Sin conexión con la hoja: ves la última copia"); }); }
+else cargar().then(reintenta).catch(e => { if (e.message !== "PIN") $("#main").innerHTML = `<div class="wrap"><div class="card empty" style="padding:40px">No se ha podido cargar el CRM: ${esc(e.message)}<br><br><button class="btn sec" onclick="cargar(true)">Reintentar</button></div></div>`; });
 setInterval(() => { if (!S.open && !document.hidden && S.view !== "llamadas" && !$("#modal").classList.contains("on")) cargar(true).catch(() => {}); }, 5 * 60 * 1000);
 </script>
 </body>
